@@ -1,0 +1,24 @@
+# Tema scuro del video, con i colori di Visual Studio
+background = #1E1E1E
+foreground = #D4D4D4
+cursor-color = #569CD6
+cursor-text = #1E1E1E
+selection-background = #264F78
+selection-foreground = #D4D4D4
+split-divider-color = #DCDCAA
+palette = 0=#2A2A2A
+palette = 1=#F44747
+palette = 2=#6A9955
+palette = 3=#D7BA7D
+palette = 4=#569CD6
+palette = 5=#C586C0
+palette = 6=#4EC9B0
+palette = 7=#D4D4D4
+palette = 8=#6E7681
+palette = 9=#FF8A80
+palette = 10=#B5CEA8
+palette = 11=#DCDCAA
+palette = 12=#9CDCFE
+palette = 13=#D670D6
+palette = 14=#29B8DB
+palette = 15=#FFFFFF

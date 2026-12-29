@@ -1,0 +1,111 @@
+name: release
+
+# Un tag vX.Y.Z-kit.N costruisce la Herdr del kit per Mac e Linux e pubblica la release.
+on:
+  push:
+    tags: ["v*-kit.*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-latest, name: herdr-macos-aarch64, prova: true }
+          - { target: x86_64-apple-darwin, os: macos-latest, name: herdr-macos-x86_64, prova: false }
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest, name: herdr-linux-x86_64, prova: true }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-latest, name: herdr-linux-aarch64, prova: false }
+    runs-on: ${{ matrix.os }}
+    env:
+      LIBGHOSTTY_VT_OPTIMIZE: ReleaseFast
+      LIBGHOSTTY_VT_SIMD: "true"
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          path: kit
+          persist-credentials: false
+
+      - name: Versione di Herdr dal tag
+        run: v="${GITHUB_REF_NAME#v}"; echo "HERDR=${v%-kit.*}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          repository: herdrdev/herdr
+          ref: v${{ env.HERDR }}
+          path: herdr
+          persist-credentials: false
+
+      - name: Applica le modifiche del kit
+        working-directory: herdr
+        run: git apply "../kit/patch/herdr-$HERDR.patch"
+
+      - name: Versione di Rust usata da Herdr
+        run: echo "RUST=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' herdr/rust-toolchain.toml)" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # v1
+        with:
+          toolchain: ${{ env.RUST }}
+          targets: ${{ matrix.target }}
+
+      - uses: vercel-labs/setup-zig@83c1594f26b86da8a9a8ddd9b5ee5f3af0f96943 # v1.0.2
+        with:
+          version: 0.16.0
+
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build musl-tools gcc-aarch64-linux-gnu crossbuild-essential-arm64
+          echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
+
+      - if: runner.os == 'macOS'
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install cmake ninja
+
+      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+        with:
+          workspaces: herdr
+          key: ${{ matrix.target }}
+
+      - name: Costruisce
+        working-directory: herdr
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - run: cp herdr/target/${{ matrix.target }}/release/herdr ${{ matrix.name }}
+
+      - name: Prova l'installazione
+        if: matrix.prova
+        run: kit/prova.sh "$PWD/${{ matrix.name }}"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}
+
+  pubblica:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          path: costruiti
+      - name: Pubblica la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir uscita
+          cp costruiti/*/herdr-* config.toml assistente install.sh LICENSE NOTICE uscita/
+          cd uscita
+          sha256sum -- * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "Istruzioni nel README." -- *

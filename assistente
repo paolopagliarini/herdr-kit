@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# assistente: apre un agente nuovo sotto quello da cui lo lanci, nella lista di Herdr.
+#
+#   assistente <nome> [--con claude|codex|gemini|...] [--cartella <percorso>] ["cosa deve fare"]
+#
+# Gli assistenti di un progetto si dividono la scheda "assistenti".
+set -euo pipefail
+
+die() { echo "assistente: $*" >&2; exit 1; }
+aiuto() { sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; }
+
+nome=""; con="claude"; cartella="$PWD"; compito=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) aiuto; exit 0 ;;
+    --con) con="${2:-}"; [ -n "$con" ] || die "dopo --con serve il nome del programma"; shift 2 ;;
+    --cartella) cartella="${2:-}"; [ -d "$cartella" ] || die "la cartella non esiste: $cartella"; shift 2 ;;
+    -*) die "opzione sconosciuta: $1" ;;
+    *) if [ -z "$nome" ]; then nome="$1"; elif [ -z "$compito" ]; then compito="$1"; else die "troppi argomenti: metti il compito fra virgolette"; fi; shift ;;
+  esac
+done
+[ -n "$nome" ] || { aiuto; exit 1; }
+[ -n "${HERDR_PANE_ID:-}" ] || die "va lanciato da dentro Herdr"
+command -v jq >/dev/null || die "serve jq: https://jqlang.org/download/"
+command -v "$con" >/dev/null || die "non trovo il programma $con"
+cartella="$(cd "$cartella" && pwd)"
+
+io="$(herdr pane get "$HERDR_PANE_ID" | jq -r '.result.pane')"
+spazio="$(jq -r '.workspace_id' <<<"$io")"
+scheda="$(herdr tab list --workspace "$spazio" | jq -r '[.result.tabs[] | select(.label == "assistenti")][0].tab_id // empty')"
+
+if [ -z "$scheda" ]; then
+  riquadro="$(herdr tab create --workspace "$spazio" --cwd "$cartella" --label assistenti --no-focus | jq -r '.result.root_pane.pane_id')"
+else
+  # Divide il riquadro più grande, sul lato più lungo (una cella è alta circa il doppio di quanto è larga).
+  uno="$(herdr pane list | jq -r --arg t "$scheda" '[.result.panes[] | select(.tab_id == $t)][0].pane_id')"
+  read -r grande verso < <(herdr pane layout --pane "$uno" | jq -r '.result.layout.panes | max_by(.rect.width * .rect.height)
+    | "\(.pane_id) \(if .rect.width > .rect.height * 2 then "right" else "down" end)"')
+  riquadro="$(herdr pane split "$grande" --direction "$verso" --ratio 0.5 --cwd "$cartella" --no-focus | jq -r '.result.pane.pane_id')"
+fi
+[ -n "$riquadro" ] && [ "$riquadro" != null ] || die "Herdr non ha aperto il riquadro"
+
+herdr pane rename "$riquadro" "$nome" >/dev/null
+herdr pane report-metadata "$riquadro" --source herdr-kit --token "padre=$HERDR_PANE_ID" >/dev/null
+# Il nome interno porta anche il riquadro: in tutta Herdr non possono essercene due uguali.
+if ! errore="$(herdr agent start "$nome-${riquadro//[^a-zA-Z0-9]/-}" --kind "$con" --pane "$riquadro" --timeout 60000 2>&1 >/dev/null)"; then
+  case "$errore" in
+    *agent_not_ready*) ;;
+    *) herdr pane close "$riquadro" >/dev/null 2>&1 || true; die "$con non è partito: $errore" ;;
+  esac
+  # La prima volta in una cartella chiede se fidarsi: lo decide una persona, qui si aspetta la risposta.
+  echo "$con sta chiedendo una conferma, di solito se ti fidi della cartella: apri la scheda assistenti e rispondi in $nome."
+  pronto=""
+  for _ in $(seq 50); do
+    sleep 2
+    stato="$(herdr agent list | jq -r --arg p "$riquadro" '.result.agents[] | select(.pane_id == $p) | .agent_status')"
+    case "$stato" in idle|done) pronto=1; break ;; esac
+  done
+  [ -n "$pronto" ] || die "$nome aspetta ancora la conferma: rispondi, poi scrivigli lì il compito"
+fi
+[ -z "$compito" ] || herdr agent prompt "$riquadro" "$compito" >/dev/null
+echo "$nome aperto con $con ($riquadro)"

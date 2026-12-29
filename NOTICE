@@ -1,0 +1,10 @@
+herdr-kit
+
+Contiene una versione modificata di Herdr (https://github.com/herdrdev/herdr), distribuita con licenza Apache 2.0.
+Non è un prodotto ufficiale di Herdr e non è approvato dai suoi autori.
+
+Le modifiche sono tutte in patch/, un file per versione di Herdr, e riguardano:
+- la lista degli agenti: assistenti sotto chi li coordina, terminali senza agente, occhio che nasconde un progetto
+- il nome in alto su ogni riquadro anche senza cornice esterna
+- il pulsante che spegne i suoni
+- la possibilità di mostrare il consumo degli account al posto della lista dei progetti (spenta)

@@ -1,0 +1,3831 @@
+diff --git a/docs/next/website/src/content/docs/configuration.mdx b/docs/next/website/src/content/docs/configuration.mdx
+index 874fe56..b8721ba 100644
+--- a/docs/next/website/src/content/docs/configuration.mdx
++++ b/docs/next/website/src/content/docs/configuration.mdx
+@@ -477,6 +477,46 @@ Use `herdr workspace report-metadata` in the same way for custom Space tokens. U
+ 
+ Metadata reporters provide values only; styling stays in the local sidebar configuration. See [CLI reference: report metadata](/docs/cli-reference/#panes) for limits, clearing, sequencing, and expiry.
+ 
++An orchestrator that starts agents in other panes can show them as a tree under itself. Set `parent_token` to the name of a pane metadata token, and have the orchestrator report that token on each child pane with its own pane id:
++
++```toml
++[ui.sidebar.agents]
++rows = [["state_icon", "tab", "agent"], ["workspace"]]
++parent_token = "parent"
++child_rows = [["state_icon", "pane"]]
++```
++
++```bash
++herdr pane report-metadata <child_pane_id> --source my-orchestrator --token parent="$HERDR_PANE_ID"
++```
++
++Each child is drawn right under its parent with the same `├─` and `└─` connectors as indented worktree children in the Space panel, keeping the relative order of the children. `child_rows` replaces the rows of every agent that reports the parent token; without it they use `rows` or their `rows_by_agent` override. Three levels nest: a root, its children, and their children, with a `│` guide while a parent has siblings below it. An agent deeper than that hangs under its level-one ancestor. An agent whose parent is missing or hidden stays at its own place without connectors, still with `child_rows`, and cycles stay flat. The tree applies to the grouped order of a single machine; `agent_panel_sort = "priority"`, active agent views, and the agent list of several connected machines keep a flat list. Agent navigation and the collapsed sidebar follow the tree order.
++
++To list plain terminals with the agents and to hide whole workspaces from the Agent panel:
++
++```toml
++[ui.sidebar.agents]
++terminals = true
++terminals_ignore = ["scratch"]
++hide_workspaces = true
++```
++
++With `terminals`, panes without an agent appear among the agents with a console icon and their pane name, or their folder. Panes named in `terminals_ignore` never appear. With `hide_workspaces`, the row that shows an entry's workspace ends in an eye: a click moves that entry, with the children drawn under it, to a `hidden` list at the bottom of the panel, and a click on that row brings it back. Other entries of the same workspace stay where they are.
++
++To show account usage in place of the Spaces list, point `accounts` at a command that prints a JSON array:
++
++```toml
++[ui.sidebar.accounts]
++command = "herdr-account"
++interval_seconds = 60
++```
++
++```json
++[{ "name": "work", "used_percent": 61, "resets_at": 1795078800, "active": true }]
++```
++
++Each account gets a usage bar, yellow from 75% and red at 100%, and the time left to `resets_at` (Unix seconds): minutes under an hour, hours under a day, then rounded days. The client runs the command in the background; when it fails, the panel says `unavailable`.
++
+ Sidebar row settings affect only the expanded desktop sidebar. Collapsed and mobile views keep their compact layouts.
+ 
+ ## Notifications
+diff --git a/docs/next/website/src/data/config-reference.json b/docs/next/website/src/data/config-reference.json
+index f06507c..12dad73 100644
+--- a/docs/next/website/src/data/config-reference.json
++++ b/docs/next/website/src/data/config-reference.json
+@@ -981,6 +981,12 @@
+           "default": "true",
+           "description": "Draw borders along the outside edge of the pane area. Disable with pane gaps disabled for tmux-style internal splitters without an outside frame."
+         },
++        {
++          "key": "ui.pane_outer_top_border",
++          "type": "boolean",
++          "default": "false",
++          "description": "Keep the top border along the outside edge while pane_outer_borders is disabled, so every pane keeps its title. Has no effect while pane_outer_borders is enabled."
++        },
+         {
+           "key": "ui.pane_scrollbars",
+           "type": "boolean",
+@@ -1078,6 +1084,48 @@
+           "default": "{}",
+           "description": "Complete Agent-row overrides keyed by strict canonical agent id. Agents without an override use ui.sidebar.agents.rows."
+         },
++        {
++          "key": "ui.sidebar.agents.parent_token",
++          "type": "string",
++          "default": "unset",
++          "description": "Pane metadata token naming a parent agent's pane id. An agent whose pane reports it for another visible agent is drawn indented under that agent with tree connectors. Up to three levels; applies to the grouped order of a single machine without an active agent view. Token names use letters, digits, '_' and '-', up to 32 characters, without '$'."
++        },
++        {
++          "key": "ui.sidebar.agents.child_rows",
++          "type": "list of token rows",
++          "default": "unset",
++          "description": "Expanded rows for agents that report ui.sidebar.agents.parent_token, whether drawn under their parent or not, with the same syntax and limits as ui.sidebar.agents.rows. Without it they use their usual rows."
++        },
++        {
++          "key": "ui.sidebar.agents.terminals",
++          "type": "boolean",
++          "default": "false",
++          "description": "Also list panes without an agent (plain terminals) in the expanded Agent panel, with a console icon in place of the state and the pane name or folder as label. Agent navigation keys still move between agents only."
++        },
++        {
++          "key": "ui.sidebar.agents.terminals_ignore",
++          "type": "list of strings",
++          "default": "[]",
++          "description": "Pane names that ui.sidebar.agents.terminals never lists, for panes such as a scratch pad that you do not want among the agents."
++        },
++        {
++          "key": "ui.sidebar.agents.hide_workspaces",
++          "type": "boolean",
++          "default": "false",
++          "description": "Draw an eye on the row that shows a top-level entry's workspace in the expanded Agent panel. Clicking it moves that entry, with the children drawn under it, into a hidden list at the bottom of the panel; clicking the hidden row brings it back. Other entries of the same workspace stay in place. Hidden entries are remembered by pane id in the client preferences."
++        },
++        {
++          "key": "ui.sidebar.accounts.command",
++          "type": "string",
++          "default": "unset",
++          "description": "Command (run with sh -c by the client) whose output is a JSON array of {name, used_percent, resets_at, active} account entries. When set, the expanded sidebar shows these accounts with a usage bar and the time left to their reset in place of the Spaces list."
++        },
++        {
++          "key": "ui.sidebar.accounts.interval_seconds",
++          "type": "integer",
++          "default": "60",
++          "description": "Seconds between runs of ui.sidebar.accounts.command, from 10 to 3600."
++        },
+         {
+           "key": "ui.sidebar.spaces.row_gap",
+           "type": "integer",
+diff --git a/src/app/agent_resume.rs b/src/app/agent_resume.rs
+index f088138..3af144e 100644
+--- a/src/app/agent_resume.rs
++++ b/src/app/agent_resume.rs
+@@ -152,6 +152,7 @@ impl App {
+             self.state.pane_borders,
+             self.state.pane_gaps,
+             self.state.pane_outer_borders,
++            self.state.pane_outer_top_border,
+         );
+ 
+         if self.state.active == Some(ws_idx)
+@@ -324,12 +325,14 @@ fn derived_pending_agent_resume_pane_infos(
+     pane_borders: crate::config::PaneBordersConfig,
+     pane_gaps: bool,
+     pane_outer_borders: bool,
++    pane_outer_top_border: bool,
+ ) -> Vec<crate::layout::PaneInfo> {
+     crate::ui::apply_pane_chrome(
+         tab.layout.panes(terminal_area),
+         pane_borders,
+         pane_gaps,
+         pane_outer_borders,
++        pane_outer_top_border,
+     )
+     .into_iter()
+     .map(|mut info| {
+diff --git a/src/app/api/panes.rs b/src/app/api/panes.rs
+index b5f3baf..ac22263 100644
+--- a/src/app/api/panes.rs
++++ b/src/app/api/panes.rs
+@@ -2133,6 +2133,7 @@ impl App {
+             self.state.pane_borders,
+             self.state.pane_gaps,
+             self.state.pane_outer_borders,
++            self.state.pane_outer_top_border,
+         )
+         .into_iter()
+         .filter_map(|pane| {
+diff --git a/src/app/mod.rs b/src/app/mod.rs
+index 6effa3a..1b51c85 100644
+--- a/src/app/mod.rs
++++ b/src/app/mod.rs
+@@ -537,6 +537,7 @@ impl App {
+             confirm_close: config.ui.confirm_close,
+             pane_borders: config.ui.pane_borders,
+             pane_outer_borders: config.ui.pane_outer_borders,
++            pane_outer_top_border: config.ui.pane_outer_top_border,
+             pane_scrollbars: config.ui.pane_scrollbars,
+             pane_gaps: config.ui.pane_gaps,
+             show_agent_labels_on_pane_borders: config.ui.show_agent_labels_on_pane_borders,
+@@ -902,6 +903,7 @@ impl App {
+                 self.state.confirm_close = config.ui.confirm_close;
+                 self.state.pane_borders = config.ui.pane_borders;
+                 self.state.pane_outer_borders = config.ui.pane_outer_borders;
++                self.state.pane_outer_top_border = config.ui.pane_outer_top_border;
+                 self.state.pane_scrollbars = config.ui.pane_scrollbars;
+                 self.state.pane_gaps = config.ui.pane_gaps;
+                 self.state.show_agent_labels_on_pane_borders =
+diff --git a/src/app/state.rs b/src/app/state.rs
+index f30279d..d1e4c89 100644
+--- a/src/app/state.rs
++++ b/src/app/state.rs
+@@ -832,6 +832,7 @@ pub struct AppState {
+     pub confirm_close: bool,
+     pub pane_borders: crate::config::PaneBordersConfig,
+     pub pane_outer_borders: bool,
++    pub pane_outer_top_border: bool,
+     pub pane_scrollbars: bool,
+     pub pane_gaps: bool,
+     pub show_agent_labels_on_pane_borders: bool,
+@@ -1074,6 +1075,7 @@ impl AppState {
+             confirm_close: true,
+             pane_borders: crate::config::PaneBordersConfig::Auto,
+             pane_outer_borders: true,
++            pane_outer_top_border: false,
+             pane_scrollbars: true,
+             pane_gaps: false,
+             show_agent_labels_on_pane_borders: false,
+diff --git a/src/client/accounts_watch.rs b/src/client/accounts_watch.rs
+new file mode 100644
+index 0000000..3e431d6
+--- /dev/null
++++ b/src/client/accounts_watch.rs
+@@ -0,0 +1,116 @@
++use std::io::Read;
++
++use super::*;
++use crate::client::shell::accounts::{parse_accounts, AccountUsage};
++
++const COMMAND_TIMEOUT: Duration = Duration::from_secs(20);
++const UNCONFIGURED_RECHECK: Duration = Duration::from_secs(30);
++
++/// Runs `ui.sidebar.accounts.command` every `interval_seconds` on its own thread and sends the
++/// result to the client loop. The config is reread on every round, so adding, changing or
++/// removing the section needs no client restart. One command per client, independent of
++/// rendering and pane count.
++pub(super) fn watch_accounts(
++    event_tx: tokio::sync::mpsc::Sender<ClientLoopEvent>,
++    should_quit: Arc<AtomicBool>,
++) {
++    std::thread::spawn(move || {
++        let mut configured = false;
++        while !should_quit.load(Ordering::Acquire) {
++            let accounts = crate::config::load_live_config()
++                .ok()
++                .and_then(|loaded| loaded.config.ui.sidebar.accounts);
++            let pause = match accounts {
++                Some(accounts) => {
++                    configured = true;
++                    let result = run_account_command(&accounts.command);
++                    if event_tx
++                        .blocking_send(ClientLoopEvent::Accounts(result))
++                        .is_err()
++                    {
++                        break;
++                    }
++                    Duration::from_secs(accounts.interval_seconds)
++                }
++                None => {
++                    if std::mem::take(&mut configured)
++                        && event_tx
++                            .blocking_send(ClientLoopEvent::Accounts(Err(
++                                "ui.sidebar.accounts removed".into(),
++                            )))
++                            .is_err()
++                    {
++                        break;
++                    }
++                    UNCONFIGURED_RECHECK
++                }
++            };
++            let deadline = std::time::Instant::now() + pause;
++            while std::time::Instant::now() < deadline && !should_quit.load(Ordering::Acquire) {
++                std::thread::sleep(Duration::from_millis(250));
++            }
++        }
++    });
++}
++
++pub(super) fn run_account_command(command: &str) -> Result<Vec<AccountUsage>, String> {
++    let mut process = crate::platform::detached_custom_command_process(command);
++    process
++        .stdin(std::process::Stdio::null())
++        .stdout(std::process::Stdio::piped())
++        .stderr(std::process::Stdio::null());
++    let mut child = process
++        .spawn()
++        .map_err(|error| format!("account command failed to start: {error}"))?;
++    let mut stdout = child
++        .stdout
++        .take()
++        .ok_or_else(|| "account command has no output".to_owned())?;
++    // Read on a helper thread so a command that fills the pipe cannot block the wait below.
++    let reader = std::thread::spawn(move || {
++        let mut output = String::new();
++        stdout.read_to_string(&mut output).map(|_| output)
++    });
++    let started = std::time::Instant::now();
++    let status = loop {
++        match child.try_wait() {
++            Ok(Some(status)) => break status,
++            Ok(None) if started.elapsed() >= COMMAND_TIMEOUT => {
++                let _ = child.kill();
++                let _ = child.wait();
++                return Err("account command timed out".into());
++            }
++            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
++            Err(error) => return Err(format!("account command wait failed: {error}")),
++        }
++    };
++    let output = reader
++        .join()
++        .map_err(|_| "account command reader panicked".to_owned())?
++        .map_err(|error| format!("account command output unreadable: {error}"))?;
++    if !status.success() {
++        return Err(format!("account command exited with {status}"));
++    }
++    parse_accounts(&output)
++}
++
++#[cfg(all(test, unix))]
++mod tests {
++    use super::run_account_command;
++
++    #[test]
++    fn runs_the_command_and_parses_its_output() {
++        let accounts =
++            run_account_command(r#"printf '[{"name":"a","used_percent":12,"active":true}]'"#)
++                .expect("accounts");
++        assert_eq!(accounts.len(), 1);
++        assert_eq!(accounts[0].name, "a");
++        assert!(accounts[0].active);
++    }
++
++    #[test]
++    fn failing_or_garbled_commands_are_errors() {
++        assert!(run_account_command("exit 3").is_err());
++        assert!(run_account_command("echo not json").is_err());
++    }
++}
+diff --git a/src/client/events.rs b/src/client/events.rs
+index dc4415b..b90ce3d 100644
+--- a/src/client/events.rs
++++ b/src/client/events.rs
+@@ -25,6 +25,8 @@ pub(super) enum ClientLoopEvent {
+     },
+     EndpointSupervisor(endpoint::EndpointSupervisorEvent),
+     EndpointCatalog(Result<Vec<endpoint::SavedSshEndpoint>, String>),
++    /// Output of `ui.sidebar.accounts.command`, or why it is unavailable.
++    Accounts(Result<Vec<shell::accounts::AccountUsage>, String>),
+     ActivateEndpoint {
+         endpoint_id: endpoint::ClientEndpointId,
+         target: Option<shell::ClientEndpointFocusTarget>,
+diff --git a/src/client/mod.rs b/src/client/mod.rs
+index f55db19..308b61a 100644
+--- a/src/client/mod.rs
++++ b/src/client/mod.rs
+@@ -12,6 +12,7 @@
+ //! - Forwards OSC 52 clipboard writes from server to its own stdout
+ //! - Displays sound/toast notifications forwarded from server
+ 
++mod accounts_watch;
+ mod attach;
+ mod catalog_reload;
+ mod clipboard_forwarding;
+@@ -666,6 +667,9 @@ async fn run_client_loop(
+     if state.shell.is_some() && !is_remote_client && state.attach_escape.is_none() {
+         catalog_reload::watch_profiles(event_tx.clone(), should_quit.clone());
+     }
++    if state.shell.is_some() && state.attach_escape.is_none() {
++        accounts_watch::watch_accounts(event_tx.clone(), should_quit.clone());
++    }
+ 
+     // This (foreground) client owns the prefix ASCII input-source switch
+     // (implemented on macOS and Windows; a no-op on other platforms).
+@@ -825,6 +829,14 @@ async fn run_client_loop(
+ 
+         match event {
+             ClientLoopEvent::EndpointCatalog(reload) => pending_catalog = Some(reload),
++            ClientLoopEvent::Accounts(result) => {
++                if let Some(frame) = state.shell.as_mut().and_then(|shell| {
++                    shell.set_accounts(result, crate::client::shell::accounts::now_epoch());
++                    shell.compose(state.reported_size.0, state.reported_size.1)
++                }) {
++                    state.present_frame(frame);
++                }
++            }
+             #[cfg(unix)]
+             ClientLoopEvent::StdinInput(data) => {
+                 let image_bridge_active = endpoint_accepts_local_images(
+diff --git a/src/client/shell.rs b/src/client/shell.rs
+index 2d18044..1c59fc6 100644
+--- a/src/client/shell.rs
++++ b/src/client/shell.rs
+@@ -1,5 +1,6 @@
+ use std::collections::{HashMap, HashSet, VecDeque};
+ 
++pub(crate) mod accounts;
+ mod actions;
+ mod agent_sidebar;
+ mod aggregate_navigation;
+diff --git a/src/client/shell/accounts.rs b/src/client/shell/accounts.rs
+new file mode 100644
+index 0000000..cb157d2
+--- /dev/null
++++ b/src/client/shell/accounts.rs
+@@ -0,0 +1,373 @@
++//! Account usage shown in place of the spaces list (`ui.sidebar.accounts`).
++//!
++//! The client runs the configured command in the background and hands the parsed entries
++//! to the shell; the texts that depend on the clock are computed here, when the entries
++//! arrive, so the sidebar render stays pure.
++
++use ratatui::{
++    buffer::Buffer,
++    layout::Rect,
++    style::{Modifier, Style},
++};
++use serde::Deserialize;
++
++use crate::app::state::Palette;
++
++const BAR_CELLS: usize = 8;
++const MIN_BAR_CELLS: usize = 5;
++const RESET_WIDTH: u16 = 3;
++/// Air between the bar and the time left to the reset.
++const BAR_GAP: u16 = 2;
++/// Agent panel rows kept below the accounts panel on short terminals.
++const MIN_AGENT_PANEL_ROWS: u16 = 6;
++const SECONDS_PER_HOUR: i64 = 3_600;
++const SECONDS_PER_DAY: i64 = 86_400;
++
++/// One entry of the command's JSON array.
++#[derive(Clone, Debug, Deserialize, PartialEq)]
++pub(crate) struct AccountUsage {
++    pub(crate) name: String,
++    pub(crate) used_percent: f64,
++    #[serde(default)]
++    pub(crate) resets_at: Option<i64>,
++    #[serde(default)]
++    pub(crate) active: bool,
++}
++
++/// What the sidebar draws for one account.
++#[derive(Clone, Debug, PartialEq)]
++pub(crate) struct AccountView {
++    pub(crate) name: String,
++    pub(crate) used_percent: f64,
++    pub(crate) reset: Option<String>,
++    pub(crate) active: bool,
++}
++
++#[derive(Clone, Debug, Default, PartialEq)]
++pub(crate) enum AccountsPanel {
++    #[default]
++    Loading,
++    Unavailable,
++    Ready(Vec<AccountView>),
++}
++
++pub(crate) fn parse_accounts(output: &str) -> Result<Vec<AccountUsage>, String> {
++    serde_json::from_str::<Vec<AccountUsage>>(output.trim())
++        .map_err(|error| format!("account command output is not an account list: {error}"))
++}
++
++/// Time left to a reset: minutes under an hour, hours under a day, then days rounded half up
++/// (1.5 days is `2g`, 1.4 days is `1g`). A reset in the past reads `0m`.
++pub(crate) fn reset_label(seconds_left: i64) -> String {
++    if seconds_left <= 0 {
++        return "0m".into();
++    }
++    if seconds_left < SECONDS_PER_HOUR {
++        return format!("{}m", (seconds_left + 59) / 60);
++    }
++    let hours = (seconds_left + SECONDS_PER_HOUR / 2) / SECONDS_PER_HOUR;
++    if seconds_left < SECONDS_PER_DAY && hours < 24 {
++        return format!("{hours}h");
++    }
++    let days = ((seconds_left + SECONDS_PER_DAY / 2) / SECONDS_PER_DAY).max(1);
++    format!("{days}g")
++}
++
++pub(crate) fn account_views(accounts: &[AccountUsage], now_epoch: i64) -> Vec<AccountView> {
++    accounts
++        .iter()
++        .map(|account| AccountView {
++            name: account.name.clone(),
++            used_percent: if account.used_percent.is_finite() {
++                account.used_percent.clamp(0.0, 100.0)
++            } else {
++                0.0
++            },
++            reset: account
++                .resets_at
++                .map(|resets_at| reset_label(resets_at - now_epoch)),
++            active: account.active,
++        })
++        .collect()
++}
++
++pub(crate) fn now_epoch() -> i64 {
++    std::time::SystemTime::now()
++        .duration_since(std::time::UNIX_EPOCH)
++        .map_or(0, |elapsed| elapsed.as_secs() as i64)
++}
++
++impl super::ClientShellState {
++    /// Keeps the last good list only while the command keeps succeeding: a failure says so.
++    pub(crate) fn set_accounts(
++        &mut self,
++        result: Result<Vec<AccountUsage>, String>,
++        now_epoch: i64,
++    ) {
++        self.accounts = match result {
++            Ok(accounts) => AccountsPanel::Ready(account_views(&accounts, now_epoch)),
++            Err(error) => {
++                tracing::debug!(error = %error, "sidebar accounts unavailable");
++                AccountsPanel::Unavailable
++            }
++        };
++    }
++}
++
++fn panel_rows(panel: &AccountsPanel) -> u16 {
++    match panel {
++        AccountsPanel::Ready(accounts) if !accounts.is_empty() => {
++            accounts.len().min(u16::MAX as usize) as u16
++        }
++        _ => 1,
++    }
++}
++
++/// The top section holds the header, one row per account, a blank row and the footer
++/// (`new`, the speaker, `menu`); the agent panel takes the rest. On a short terminal the
++/// accounts give way first, down to the header and the footer.
++pub(crate) fn accounts_sidebar_sections(area: Rect, panel: &AccountsPanel) -> (Rect, Rect) {
++    let content = Rect::new(area.x, area.y, area.width.saturating_sub(1), area.height);
++    if content.is_empty() {
++        return (Rect::default(), Rect::default());
++    }
++    let wanted = panel_rows(panel).saturating_add(3);
++    let top = wanted
++        .min(content.height.saturating_sub(MIN_AGENT_PANEL_ROWS))
++        .max(2.min(content.height));
++    (
++        Rect::new(content.x, content.y, content.width, top),
++        Rect::new(
++            content.x,
++            content.y + top,
++            content.width,
++            content.height - top,
++        ),
++    )
++}
++
++fn put(buffer: &mut Buffer, x: u16, y: u16, right: u16, text: &str, style: Style) -> u16 {
++    let mut x = x;
++    for character in text.chars() {
++        if x >= right {
++            break;
++        }
++        if let Some(cell) = buffer.cell_mut((x, y)) {
++            cell.set_char(character).set_style(style);
++        }
++        x += 1;
++    }
++    x
++}
++
++pub(crate) fn render_accounts_panel(
++    buffer: &mut Buffer,
++    area: Rect,
++    panel: &AccountsPanel,
++    palette: &Palette,
++) {
++    if area.height == 0 {
++        return;
++    }
++    let dim = Style::default().fg(palette.overlay0);
++    put(
++        buffer,
++        area.x,
++        area.y,
++        area.right(),
++        " accounts",
++        dim.add_modifier(Modifier::BOLD),
++    );
++    let label = "weekly";
++    let label_x = area.right().saturating_sub(label.len() as u16);
++    if label_x > area.x + 10 {
++        put(buffer, label_x, area.y, area.right(), label, dim);
++    }
++    // Rows between the header and the blank row above the footer.
++    let rows_end = area.bottom().saturating_sub(2);
++    let y = area.y + 1;
++    let accounts = match panel {
++        AccountsPanel::Ready(accounts) if !accounts.is_empty() => accounts.as_slice(),
++        AccountsPanel::Ready(_) => &[],
++        AccountsPanel::Loading | AccountsPanel::Unavailable => &[],
++    };
++    if accounts.is_empty() {
++        if y < rows_end {
++            let message = match panel {
++                AccountsPanel::Loading => " loading",
++                AccountsPanel::Unavailable => " unavailable",
++                AccountsPanel::Ready(_) => " no accounts",
++            };
++            put(
++                buffer,
++                area.x,
++                y,
++                area.right(),
++                message,
++                dim.add_modifier(Modifier::DIM),
++            );
++        }
++        return;
++    }
++    // Lead space, marker, space, name, one space, bar, gap, time left: the bar gives up cells
++    // (down to MIN_BAR_CELLS, the same for every row) before a name loses letters.
++    let longest = accounts
++        .iter()
++        .map(|account| account.name.chars().count())
++        .max()
++        .unwrap_or(0) as u16;
++    let fixed = 3 + 1 + BAR_GAP + RESET_WIDTH;
++    let bar_cells = area
++        .width
++        .saturating_sub(fixed + longest)
++        .clamp(0, BAR_CELLS as u16) as usize;
++    let bar_cells = if bar_cells >= MIN_BAR_CELLS {
++        bar_cells
++    } else if area.width >= fixed + MIN_BAR_CELLS as u16 + 4 {
++        MIN_BAR_CELLS
++    } else {
++        0
++    };
++    let with_bar = bar_cells > 0;
++    let tail = if with_bar {
++        bar_cells as u16 + BAR_GAP + RESET_WIDTH
++    } else {
++        RESET_WIDTH + 1
++    };
++    for (y, account) in (y..rows_end).zip(accounts) {
++        let x = area.x + 1;
++        let marker = if account.active { "●" } else { " " };
++        put(
++            buffer,
++            x,
++            y,
++            area.right(),
++            marker,
++            Style::default().fg(palette.green),
++        );
++        let name_right = area.right().saturating_sub(tail + 1);
++        let name_width = name_right.saturating_sub(x + 2) as usize;
++        let name = if account.name.chars().count() > name_width && name_width > 0 {
++            let mut short = account
++                .name
++                .chars()
++                .take(name_width - 1)
++                .collect::<String>();
++            short.push('…');
++            short
++        } else {
++            account.name.clone()
++        };
++        put(
++            buffer,
++            x + 2,
++            y,
++            name_right,
++            &name,
++            Style::default().fg(palette.text),
++        );
++        if with_bar {
++            let bar_x = area.right().saturating_sub(tail);
++            let filled = filled_cells(account.used_percent, bar_cells);
++            let fill = if account.used_percent >= 100.0 {
++                palette.red
++            } else if account.used_percent >= 75.0 {
++                palette.yellow
++            } else {
++                palette.text
++            };
++            put(
++                buffer,
++                bar_x,
++                y,
++                area.right(),
++                &"▰".repeat(filled),
++                Style::default().fg(fill),
++            );
++            put(
++                buffer,
++                bar_x + filled as u16,
++                y,
++                area.right(),
++                &"▱".repeat(bar_cells - filled),
++                Style::default().fg(palette.surface1),
++            );
++        }
++        if let Some(reset) = account.reset.as_deref() {
++            let width = reset.chars().count() as u16;
++            put(
++                buffer,
++                area.right().saturating_sub(width.max(RESET_WIDTH))
++                    + RESET_WIDTH.saturating_sub(width),
++                y,
++                area.right(),
++                reset,
++                dim,
++            );
++        }
++    }
++}
++
++/// Filled cells of an 8-cell usage bar.
++pub(crate) fn filled_cells(used_percent: f64, cells: usize) -> usize {
++    ((used_percent / 100.0 * cells as f64).round() as usize).min(cells)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const HOUR: i64 = 3_600;
++    const DAY: i64 = 86_400;
++
++    #[test]
++    fn reset_label_uses_hours_under_a_day_and_rounded_days_above() {
++        assert_eq!(reset_label(-30), "0m");
++        assert_eq!(reset_label(0), "0m");
++        assert_eq!(reset_label(45 * 60), "45m");
++        assert_eq!(reset_label(HOUR), "1h");
++        assert_eq!(reset_label(DAY * 8 / 10), "19h");
++        assert_eq!(reset_label(23 * HOUR + 40 * 60), "1g");
++        assert_eq!(reset_label(DAY * 14 / 10), "1g");
++        assert_eq!(reset_label(DAY * 15 / 10), "2g");
++        assert_eq!(reset_label(DAY * 24 / 10), "2g");
++        assert_eq!(reset_label(DAY * 53 / 10), "5g");
++        assert_eq!(reset_label(7 * DAY), "7g");
++    }
++
++    #[test]
++    fn parses_the_command_output_and_builds_views() {
++        let accounts = parse_accounts(
++            r#"[
++              {"name": "work-shared", "used_percent": 61.4, "resets_at": 1000, "active": true},
++              {"name": "codex", "used_percent": 140},
++              {"name": "odd", "used_percent": -3, "resets_at": -100000}
++            ]"#,
++        )
++        .expect("accounts");
++        let views = account_views(&accounts, 1000 - 19 * HOUR);
++        assert_eq!(views[0].reset.as_deref(), Some("19h"));
++        assert!(views[0].active);
++        assert_eq!(views[1].used_percent, 100.0);
++        assert_eq!(views[1].reset, None);
++        assert!(!views[1].active);
++        assert_eq!(views[2].used_percent, 0.0);
++        assert_eq!(views[2].reset.as_deref(), Some("0m"));
++    }
++
++    #[test]
++    fn rejects_output_that_is_not_an_account_list() {
++        assert!(parse_accounts("").is_err());
++        assert!(parse_accounts("{\"name\": \"x\"}").is_err());
++        assert!(parse_accounts("[{\"used_percent\": 3}]").is_err());
++    }
++
++    #[test]
++    fn bar_cells_round_and_never_overflow() {
++        assert_eq!(filled_cells(0.0, 8), 0);
++        assert_eq!(filled_cells(61.0, 8), 5);
++        assert_eq!(filled_cells(82.0, 8), 7);
++        assert_eq!(filled_cells(100.0, 8), 8);
++        assert_eq!(filled_cells(4.0, 8), 0);
++    }
++}
+diff --git a/src/client/shell/actions.rs b/src/client/shell/actions.rs
+index 83819b0..1815373 100644
+--- a/src/client/shell/actions.rs
++++ b/src/client/shell/actions.rs
+@@ -891,19 +891,13 @@ impl ClientShellState {
+ 
+         match action {
+             KeybindAction::FocusAgent(index) => {
+-                let agents = super::agent_sidebar::ordered_agent_pane_ids(
+-                    snapshot,
+-                    self.config.agent_panel_sort,
+-                );
++                let agents = super::agent_sidebar::sidebar_agent_pane_ids(snapshot, &self.config);
+                 Some(Method::PaneFocus(PaneTarget {
+                     pane_id: agents.get(index)?.clone(),
+                 }))
+             }
+             KeybindAction::PreviousAgent | KeybindAction::NextAgent => {
+-                let agents = super::agent_sidebar::ordered_agent_pane_ids(
+-                    snapshot,
+-                    self.config.agent_panel_sort,
+-                );
++                let agents = super::agent_sidebar::sidebar_agent_pane_ids(snapshot, &self.config);
+                 if agents.is_empty() {
+                     return None;
+                 }
+diff --git a/src/client/shell/agent_sidebar.rs b/src/client/shell/agent_sidebar.rs
+index e43ab8c..c67f616 100644
+--- a/src/client/shell/agent_sidebar.rs
++++ b/src/client/shell/agent_sidebar.rs
+@@ -1,4 +1,4 @@
+-use std::collections::HashMap;
++use std::collections::{HashMap, HashSet};
+ 
+ use ratatui::{
+     buffer::Buffer,
+@@ -12,11 +12,41 @@ use super::*;
+ 
+ pub(super) struct AgentRow {
+     pub(super) pane_id: String,
++    /// A pane without an agent, listed with `ui.sidebar.agents.terminals`.
++    pub(super) terminal: bool,
+     pub(super) status: crate::api::schema::AgentStatus,
+     pub(super) focused: bool,
++    pub(super) tree: AgentTreePosition,
++    /// What the terminal title says: it tells apart two entries of one workspace.
++    pub(super) title: Option<String>,
+     pub(super) rows: Vec<Vec<crate::ui::ResolvedToken>>,
+ }
+ 
++/// Where an agent row sits in the parent/child tree of the agent panel.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(super) enum AgentTreePosition {
++    Root,
++    /// A child of a root, or, with `under`, a child of one of those: `under` says whether
++    /// that parent is the last of its siblings, which decides if its guide line goes on.
++    Child {
++        last: bool,
++        under: Option<bool>,
++    },
++    /// Reports a parent that is not drawn as its parent here (hidden, gone, itself a child,
++    /// or a flat order): a plain row that keeps the child rows.
++    Detached,
++}
++
++impl AgentTreePosition {
++    fn is_child(self) -> bool {
++        matches!(self, Self::Child { .. })
++    }
++
++    fn uses_child_rows(self) -> bool {
++        !matches!(self, Self::Root)
++    }
++}
++
+ pub(super) fn ordered_agent_pane_ids(
+     snapshot: &ClientShellSnapshot,
+     sort: crate::config::AgentPanelSortConfig,
+@@ -49,12 +79,200 @@ pub(super) fn ordered_agent_pane_ids(
+         .collect()
+ }
+ 
++/// Sidebar order of agent panes. With `ui.sidebar.agents.parent_token` set, an agent whose
++/// pane reports that token with the pane id of another visible agent is moved right under
++/// it. The tree only applies to the grouped order without an active agent view, where
++/// the order is the layout's and not an attention queue; elsewhere, and when the parent is
++/// not drawn, agents that report a parent stay in place with their child rows.
++pub(super) fn agent_tree_order(
++    snapshot: &ClientShellSnapshot,
++    config: &ClientShellConfig,
++) -> Vec<(String, AgentTreePosition)> {
++    let order = ordered_agent_pane_ids(snapshot, config.agent_panel_sort);
++    let Some(token) = config.agents.parent_token.as_deref() else {
++        return order
++            .into_iter()
++            .map(|pane_id| (pane_id, AgentTreePosition::Root))
++            .collect();
++    };
++    let parent_of = |pane_id: &str| {
++        snapshot
++            .agents
++            .iter()
++            .find(|agent| agent.pane_id == pane_id)?
++            .tokens
++            .iter()
++            .find(|(name, value)| name == token && !value.is_empty())
++            .map(|(_, value)| value.as_str())
++    };
++    let nested = if snapshot.agent_view_label.is_none()
++        && config.agent_panel_sort == crate::config::AgentPanelSortConfig::Spaces
++    {
++        nest_agent_order(order, parent_of)
++    } else {
++        order
++            .into_iter()
++            .map(|pane_id| (pane_id, AgentTreePosition::Root))
++            .collect()
++    };
++    nested
++        .into_iter()
++        .map(|(pane_id, tree)| match tree {
++            AgentTreePosition::Root if parent_of(&pane_id).is_some() => {
++                (pane_id, AgentTreePosition::Detached)
++            }
++            tree => (pane_id, tree),
++        })
++        .collect()
++}
++
++/// Entries of the agent panel: the agent tree, plus plain terminals when
++/// `ui.sidebar.agents.terminals` is on and no agent view filters the list. Agents keep their
++/// order; each terminal goes right before the first agent that follows it in pane order,
++/// and the rest go last. Agent navigation keeps using `sidebar_agent_pane_ids`.
++pub(super) fn agent_panel_entries(
++    snapshot: &ClientShellSnapshot,
++    config: &ClientShellConfig,
++) -> Vec<(String, AgentTreePosition)> {
++    let tree = agent_tree_order(snapshot, config);
++    if !config.agents.terminals || snapshot.agent_view_label.is_some() {
++        return tree;
++    }
++    let pane_index = snapshot
++        .panes
++        .iter()
++        .enumerate()
++        .map(|(index, pane)| (pane.pane_id.as_str(), index))
++        .collect::<HashMap<_, _>>();
++    let agents = snapshot
++        .agents
++        .iter()
++        .map(|agent| agent.pane_id.as_str())
++        .collect::<HashSet<_>>();
++    let mut terminals = snapshot
++        .panes
++        .iter()
++        .filter(|pane| {
++            !pane
++                .label
++                .as_ref()
++                .is_some_and(|label| config.agents.terminals_ignore.contains(label))
++        })
++        .map(|pane| pane.pane_id.as_str())
++        .filter(|pane_id| !agents.contains(pane_id))
++        .peekable();
++    let mut entries = Vec::with_capacity(tree.len() + snapshot.panes.len());
++    for (pane_id, position) in tree {
++        if !position.is_child() {
++            let before = pane_index.get(pane_id.as_str()).copied();
++            while let Some(terminal) = terminals
++                .next_if(|terminal| before.is_some_and(|before| pane_index[terminal] < before))
++            {
++                entries.push((terminal.to_owned(), AgentTreePosition::Root));
++            }
++        }
++        entries.push((pane_id, position));
++    }
++    entries.extend(terminals.map(|terminal| (terminal.to_owned(), AgentTreePosition::Root)));
++    entries
++}
++
++pub(super) fn sidebar_agent_pane_ids(
++    snapshot: &ClientShellSnapshot,
++    config: &ClientShellConfig,
++) -> Vec<String> {
++    agent_tree_order(snapshot, config)
++        .into_iter()
++        .map(|(pane_id, _)| pane_id)
++        .collect()
++}
++
++/// Moves each child right after its parent, keeping the relative order of `order`.
++/// Three levels nest: a root, its children, and their children. An agent deeper than that
++/// hangs under its level-one ancestor, so a root still holds its whole tree. Agents whose
++/// parents loop back on themselves reach no root and stay plain rows.
++fn nest_agent_order<'a>(
++    order: Vec<String>,
++    parent_of: impl Fn(&str) -> Option<&'a str>,
++) -> Vec<(String, AgentTreePosition)> {
++    let index = order
++        .iter()
++        .enumerate()
++        .map(|(position, pane_id)| (pane_id.as_str(), position))
++        .collect::<HashMap<_, _>>();
++    let parent = order
++        .iter()
++        .enumerate()
++        .map(|(position, pane_id)| {
++            parent_of(pane_id)
++                .and_then(|parent_id| index.get(parent_id).copied())
++                .filter(|parent| *parent != position)
++        })
++        .collect::<Vec<_>>();
++    // The chain from each agent up to its root, root last; `None` when it loops.
++    let chain = |start: usize| {
++        let mut chain = vec![start];
++        while let Some(next) = parent[*chain.last()?] {
++            if chain.contains(&next) {
++                return None;
++            }
++            chain.push(next);
++        }
++        Some(chain)
++    };
++    let mut children = HashMap::<usize, Vec<usize>>::new();
++    let mut grandchildren = HashMap::<usize, Vec<usize>>::new();
++    let placed = (0..order.len())
++        .map(|position| {
++            let Some(chain) = chain(position) else {
++                return false;
++            };
++            match chain.len() {
++                1 => {}
++                2 => children.entry(chain[1]).or_default().push(position),
++                length => grandchildren
++                    .entry(chain[length - 2])
++                    .or_default()
++                    .push(position),
++            }
++            chain.len() > 1
++        })
++        .collect::<Vec<_>>();
++    let mut nested = Vec::with_capacity(order.len());
++    for (position, pane_id) in order.iter().enumerate() {
++        if placed[position] {
++            continue;
++        }
++        nested.push((pane_id.clone(), AgentTreePosition::Root));
++        let level_one = children.get(&position).map(Vec::as_slice).unwrap_or(&[]);
++        for (child_index, child) in level_one.iter().enumerate() {
++            let last = child_index + 1 == level_one.len();
++            nested.push((
++                order[*child].clone(),
++                AgentTreePosition::Child { last, under: None },
++            ));
++            let level_two = grandchildren.get(child).map(Vec::as_slice).unwrap_or(&[]);
++            for (index, grandchild) in level_two.iter().enumerate() {
++                nested.push((
++                    order[*grandchild].clone(),
++                    AgentTreePosition::Child {
++                        last: index + 1 == level_two.len(),
++                        under: Some(last),
++                    },
++                ));
++            }
++        }
++    }
++    nested
++}
++
+ pub(super) fn render_agent_panel(
+     buffer: &mut Buffer,
+     area: Rect,
+     snapshot: &ClientShellSnapshot,
+     config: &ClientShellConfig,
+     agent_scroll: &mut usize,
++    hidden_entries: &HashSet<String>,
+     hits: &mut ShellHitMap,
+ ) {
+     if !render_agent_panel_header(
+@@ -67,10 +285,28 @@ pub(super) fn render_agent_panel(
+         return;
+     }
+ 
+-    let rows = agent_rows(snapshot, config, None);
++    let hiding = config.agents.hide_workspaces && config.mouse_capture;
++    let (rows, hidden_rows) =
++        split_hidden(agent_rows(snapshot, config, None), hiding, hidden_entries);
++    let entries = hidden_entry_list(&hidden_rows);
++    // The hidden list sits above the last row, which keeps the sidebar toggle.
++    let hidden_height = if entries.is_empty() {
++        0
++    } else {
++        (entries.len() as u16 + 1).min(area.height.saturating_sub(5))
++    };
++    // With the eyes on, the last row stays free for the sidebar toggle `«`, which would
++    // cover the eye of a row drawn there.
++    let list_area = Rect::new(
++        area.x,
++        area.y,
++        area.width,
++        area.height
++            .saturating_sub(hidden_height + u16::from(hiding)),
++    );
+     render_agent_list(
+         buffer,
+-        area,
++        list_area,
+         &rows,
+         snapshot
+             .agent_view_label
+@@ -80,11 +316,202 @@ pub(super) fn render_agent_panel(
+         agent_scroll,
+         hits,
+         |row| row.rows.len(),
++        |row| row.tree.is_child(),
+         |buffer, rect, row, hits| {
+             hits.agents.push((rect, row.pane_id.clone()));
+-            render_agent_row(buffer, rect, row, config);
++            let eye = (hiding && !row.tree.is_child())
++                .then(|| workspace_line(row).map_or(0, |(line, _)| line))
++                .filter(|line| *line < rect.height as usize);
++            render_agent_row(buffer, rect, row, config, eye);
++            if let Some(line) = eye {
++                let eye_rect =
++                    Rect::new(rect.right().saturating_sub(2), rect.y + line as u16, 2, 1);
++                hits.entry_hide_toggles
++                    .push((eye_rect, row.pane_id.clone()));
++            }
+         },
+     );
++    if hidden_height > 1 {
++        render_hidden_entries(
++            buffer,
++            Rect::new(area.x, list_area.bottom(), area.width, hidden_height),
++            &entries,
++            config,
++            hits,
++        );
++    }
++}
++
++struct HiddenEntry {
++    pane_id: String,
++    label: String,
++    token: Option<crate::ui::ResolvedToken>,
++    blocked: usize,
++    total: usize,
++}
++
++/// The workspace line of a row and its resolved token, which carries the configured color.
++fn workspace_line(row: &AgentRow) -> Option<(usize, crate::ui::ResolvedToken)> {
++    row.rows.iter().enumerate().find_map(|(index, tokens)| {
++        tokens
++            .iter()
++            .find(|token| matches!(token.kind, crate::ui::ResolvedTokenKind::Workspace(_)))
++            .map(|token| (index, token.clone()))
++    })
++}
++
++/// An eye hides one entry, and the children drawn under it go with it. Children follow
++/// their parent in the order, so each one takes the state of the entry above it.
++fn split_hidden(
++    rows: Vec<AgentRow>,
++    hiding: bool,
++    hidden: &HashSet<String>,
++) -> (Vec<AgentRow>, Vec<AgentRow>) {
++    let mut under_hidden = false;
++    rows.into_iter().partition(|row| {
++        if !row.tree.is_child() {
++            under_hidden = hiding && hidden.contains(&row.pane_id);
++        }
++        !under_hidden
++    })
++}
++
++/// What a hidden entry is called in the hidden list: its terminal title, which tells two
++/// entries of one workspace apart, or else the names on the first line of its row.
++fn entry_label(row: &AgentRow) -> String {
++    if let Some(title) = row
++        .title
++        .as_deref()
++        .map(str::trim)
++        .filter(|title| !title.is_empty())
++    {
++        return title.to_owned();
++    }
++    row.rows
++        .first()
++        .map(|tokens| {
++            tokens
++                .iter()
++                .filter_map(|token| match &token.kind {
++                    crate::ui::ResolvedTokenKind::Tab(text)
++                    | crate::ui::ResolvedTokenKind::Pane(text)
++                    | crate::ui::ResolvedTokenKind::Agent(text)
++                    | crate::ui::ResolvedTokenKind::TerminalTitle(text) => Some(text.as_str()),
++                    _ => None,
++                })
++                .collect::<Vec<_>>()
++                .join(" \u{b7} ")
++        })
++        .unwrap_or_default()
++}
++
++/// One item per hidden entry, with the blocked and total counts of the entry and its children.
++fn hidden_entry_list(rows: &[AgentRow]) -> Vec<HiddenEntry> {
++    let mut entries: Vec<HiddenEntry> = Vec::new();
++    for row in rows {
++        if !row.tree.is_child() {
++            entries.push(HiddenEntry {
++                pane_id: row.pane_id.clone(),
++                label: entry_label(row),
++                token: workspace_line(row).map(|(_, token)| token),
++                blocked: 0,
++                total: 0,
++            });
++        }
++        let Some(entry) = entries.last_mut() else {
++            continue;
++        };
++        entry.total += 1;
++        if !row.terminal && row.status == crate::api::schema::AgentStatus::Blocked {
++            entry.blocked += 1;
++        }
++    }
++    entries
++}
++
++/// `hidden`, then one row per hidden entry: the crossed eye, its name in the style of its
++/// workspace, how many entries wait for input and how many there are. A click brings it back.
++fn render_hidden_entries(
++    buffer: &mut Buffer,
++    area: Rect,
++    entries: &[HiddenEntry],
++    config: &ClientShellConfig,
++    hits: &mut ShellHitMap,
++) {
++    let palette = &config.palette;
++    let gray = Style::default().fg(palette.overlay0);
++    put_text(
++        buffer,
++        area.x,
++        area.y,
++        area.width,
++        " hidden",
++        gray.add_modifier(Modifier::BOLD),
++    );
++    for (index, entry) in entries.iter().enumerate() {
++        let y = area.y + 1 + index as u16;
++        if y >= area.bottom() {
++            break;
++        }
++        let rect = Rect::new(area.x, y, area.width, 1);
++        let count = entry.total.to_string();
++        let blocked = (entry.blocked > 0).then(|| {
++            format!(
++                "{} {}",
++                status_icon(
++                    crate::api::schema::AgentStatus::Blocked,
++                    config.status_indicators
++                ),
++                entry.blocked
++            )
++        });
++        let right_width = display_width(&count)
++            + blocked
++                .as_ref()
++                .map_or(0, |blocked| display_width(blocked) + 2);
++        // Nerd Font md-eye_off.
++        put_text(buffer, rect.x + 1, y, 1, "\u{f0209}", gray);
++        let name_x = rect.x + 3;
++        let name_width = rect.right().saturating_sub(name_x + right_width as u16 + 1);
++        let token = crate::ui::ResolvedToken {
++            kind: crate::ui::ResolvedTokenKind::Workspace(entry.label.clone()),
++            style: entry
++                .token
++                .as_ref()
++                .map(|token| token.style)
++                .unwrap_or_default(),
++        };
++        let spans = crate::ui::resolved_token_spans(
++            &[token],
++            ("", Style::default()),
++            gray,
++            Style::default()
++                .fg(palette.subtext0)
++                .add_modifier(Modifier::BOLD),
++            gray,
++            gray,
++            palette,
++            name_width as usize,
++        );
++        Paragraph::new(Line::from(spans)).render(Rect::new(name_x, y, name_width, 1), buffer);
++        let mut x = rect.right().saturating_sub(right_width as u16);
++        if let Some(blocked) = blocked {
++            put_text(
++                buffer,
++                x,
++                y,
++                display_width(&blocked) as u16,
++                &blocked,
++                Style::default().fg(status_color(
++                    crate::api::schema::AgentStatus::Blocked,
++                    palette,
++                )),
++            );
++            x += display_width(&blocked) as u16 + 2;
++        }
++        put_text(buffer, x, y, display_width(&count) as u16, &count, gray);
++        hits.hidden_entry_rows.push((rect, entry.pane_id.clone()));
++    }
+ }
+ 
+ pub(super) fn render_agent_panel_header(
+@@ -160,6 +587,7 @@ pub(super) fn render_agent_list<T>(
+     agent_scroll: &mut usize,
+     hits: &mut ShellHitMap,
+     row_lines: impl Fn(&T) -> usize,
++    joins_previous: impl Fn(&T) -> bool,
+     mut render_row: impl FnMut(&mut Buffer, Rect, &T, &mut ShellHitMap),
+ ) {
+     let body = Rect::new(
+@@ -190,15 +618,14 @@ pub(super) fn render_agent_list<T>(
+         .iter()
+         .map(|row| row_lines(row).max(1).min(u16::MAX as usize) as u16)
+         .collect::<Vec<_>>();
++    // Like indented worktree children in the space panel, a child row stays packed
++    // against the row above it.
+     let gaps = rows
+         .iter()
+         .enumerate()
+-        .map(|(index, _)| {
+-            if index + 1 < rows.len() {
+-                config.agents.row_gap
+-            } else {
+-                0
+-            }
++        .map(|(index, _)| match rows.get(index + 1) {
++            Some(next) if !joins_previous(next) => config.agents.row_gap,
++            _ => 0,
+         })
+         .collect::<Vec<_>>();
+     let metrics =
+@@ -218,13 +645,7 @@ pub(super) fn render_agent_list<T>(
+         }
+         let rect = Rect::new(body.x, y, content_width, height);
+         render_row(buffer, rect, row, hits);
+-        y = y
+-            .saturating_add(height)
+-            .saturating_add(if index + 1 < rows.len() {
+-                config.agents.row_gap
+-            } else {
+-                0
+-            });
++        y = y.saturating_add(height).saturating_add(gaps[index]);
+     }
+ 
+     if show_scrollbar {
+@@ -239,17 +660,84 @@ pub(super) fn agent_rows(
+     config: &ClientShellConfig,
+     machine: Option<&str>,
+ ) -> Vec<AgentRow> {
+-    ordered_agent_pane_ids(snapshot, config.agent_panel_sort)
++    agent_panel_entries(snapshot, config)
+         .into_iter()
+-        .filter_map(|pane_id| agent_row(snapshot, &pane_id, config, machine))
++        .filter_map(|(pane_id, tree)| {
++            agent_row(snapshot, &pane_id, config, machine, tree)
++                .or_else(|| terminal_row(snapshot, &pane_id, config, machine))
++        })
+         .collect()
+ }
+ 
++/// A plain terminal drawn with the agent rows: the pane name, or its folder, as the agent.
++fn terminal_row(
++    snapshot: &ClientShellSnapshot,
++    pane_id: &str,
++    config: &ClientShellConfig,
++    machine: Option<&str>,
++) -> Option<AgentRow> {
++    if !config.agents.terminals {
++        return None;
++    }
++    let pane = snapshot.panes.iter().find(|pane| pane.pane_id == pane_id)?;
++    let workspace = snapshot
++        .workspaces
++        .iter()
++        .find(|workspace| workspace.workspace_id == pane.workspace_id)?;
++    let tab = snapshot.tabs.iter().find(|tab| tab.tab_id == pane.tab_id);
++    let tab_count = snapshot
++        .tabs
++        .iter()
++        .filter(|candidate| candidate.workspace_id == pane.workspace_id)
++        .count();
++    let tab_label = tab
++        .filter(|tab| tab_count > 1 || tab.custom_label)
++        .map(|tab| tab.label.as_str());
++    let folder = pane
++        .foreground_cwd
++        .as_deref()
++        .or(pane.cwd.as_deref())
++        .and_then(|cwd| {
++            std::path::Path::new(cwd)
++                .file_name()
++                .and_then(|name| name.to_str())
++        });
++    // The pane name; without one, the tab name alone says enough, and only a terminal with
++    // neither shows its folder.
++    let label = pane
++        .label
++        .as_deref()
++        .or(tab_label.is_none().then_some(folder).flatten())
++        .or(tab_label.is_none().then_some("terminal"));
++    let tokens = HashMap::new();
++    let context = crate::ui::AgentTokenContext {
++        machine,
++        workspace: &workspace.label,
++        tab: tab_label,
++        pane: pane.label.as_deref(),
++        agent_label: label,
++        terminal_title: None,
++        terminal_title_stripped: None,
++        canonical_agent: None,
++        tokens: &tokens,
++    };
++    Some(AgentRow {
++        pane_id: pane.pane_id.clone(),
++        terminal: true,
++        status: crate::api::schema::AgentStatus::Unknown,
++        focused: pane.focused,
++        tree: AgentTreePosition::Root,
++        title: None,
++        rows: crate::ui::sidebar_agent_rows(&config.agents, context, "idle"),
++    })
++}
++
+ pub(super) fn agent_row(
+     snapshot: &ClientShellSnapshot,
+     pane_id: &str,
+     config: &ClientShellConfig,
+     machine: Option<&str>,
++    tree: AgentTreePosition,
+ ) -> Option<AgentRow> {
+     let agent = snapshot
+         .agents
+@@ -292,28 +780,39 @@ pub(super) fn agent_row(
+         .agent
+         .as_deref()
+         .and_then(crate::detect::parse_agent_label);
+-    let rows = crate::ui::sidebar_agent_rows(
+-        &config.agents,
+-        crate::ui::AgentTokenContext {
+-            machine,
+-            workspace: &workspace.label,
+-            tab: tab_label,
+-            pane: agent
+-                .title
+-                .as_deref()
+-                .or_else(|| pane.and_then(|pane| pane.label.as_deref())),
+-            agent_label,
+-            terminal_title: agent.terminal_title.as_deref(),
+-            terminal_title_stripped: agent.terminal_title_stripped.as_deref(),
+-            canonical_agent,
+-            tokens: &tokens,
+-        },
+-        state_text,
+-    );
++    let context = crate::ui::AgentTokenContext {
++        machine,
++        workspace: &workspace.label,
++        tab: tab_label,
++        pane: agent
++            .title
++            .as_deref()
++            .or_else(|| pane.and_then(|pane| pane.label.as_deref())),
++        agent_label,
++        terminal_title: agent.terminal_title.as_deref(),
++        terminal_title_stripped: agent.terminal_title_stripped.as_deref(),
++        canonical_agent,
++        tokens: &tokens,
++    };
++    let rows = if tree.uses_child_rows() {
++        crate::ui::sidebar_agent_rows_from(
++            config.agents.rows_for_child(canonical_agent),
++            context,
++            state_text,
++        )
++    } else {
++        crate::ui::sidebar_agent_rows(&config.agents, context, state_text)
++    };
+     Some(AgentRow {
+         pane_id: agent.pane_id.clone(),
++        terminal: false,
+         status: agent.agent_status,
+         focused: agent.focused,
++        tree,
++        title: agent
++            .terminal_title_stripped
++            .clone()
++            .filter(|title| !title.trim().is_empty()),
+         rows,
+     })
+ }
+@@ -323,6 +822,7 @@ pub(super) fn render_agent_row(
+     rect: Rect,
+     row: &AgentRow,
+     config: &ClientShellConfig,
++    eye: Option<usize>,
+ ) {
+     let palette = &config.palette;
+     let row_style = if row.focused {
+@@ -341,10 +841,15 @@ pub(super) fn render_agent_row(
+     };
+     let status_style = Style::default().fg(status_color(row.status, palette));
+     let secondary = Style::default().fg(palette.overlay0);
+-    let icon = (
+-        status_icon(row.status, config.status_indicators),
+-        Style::default().fg(status_color(row.status, palette)),
+-    );
++    // Nerd Font md-console, in the gray of `new` and `menu`, in place of a terminal's state.
++    let icon = if row.terminal {
++        ("\u{f018d}", Style::default().fg(palette.overlay0))
++    } else {
++        (
++            status_icon(row.status, config.status_indicators),
++            Style::default().fg(status_color(row.status, palette)),
++        )
++    };
+     let rows = if row.rows.is_empty() {
+         vec![vec![crate::ui::ResolvedToken {
+             kind: crate::ui::ResolvedTokenKind::StateIcon,
+@@ -354,8 +859,14 @@ pub(super) fn render_agent_row(
+         row.rows.clone()
+     };
+     for (index, tokens) in rows.iter().take(rect.height as usize).enumerate() {
+-        let indent = if index == 0 { 1 } else { 3 };
+-        let mut spans = vec![ratatui::text::Span::raw(" ".repeat(indent))];
++        let lead = match tree_prefix(row.tree, index) {
++            Some(prefix) => ratatui::text::Span::styled(prefix, secondary),
++            None => ratatui::text::Span::raw(if index == 0 { " " } else { "   " }),
++        };
++        let lead_width = display_width(&lead.content) as u16;
++        // The eye line leaves its last two columns to the eye.
++        let eye_width = if eye == Some(index) { 2 } else { 0 };
++        let mut spans = vec![lead];
+         spans.extend(crate::ui::resolved_token_spans(
+             tokens,
+             icon,
+@@ -364,15 +875,52 @@ pub(super) fn render_agent_row(
+             secondary,
+             secondary,
+             palette,
+-            rect.width.saturating_sub(indent as u16) as usize,
++            rect.width.saturating_sub(lead_width + eye_width) as usize,
+         ));
+         Paragraph::new(Line::from(spans)).style(row_style).render(
+             Rect::new(rect.x, rect.y + index as u16, rect.width, 1),
+             buffer,
+         );
++        if eye_width > 0 {
++            // Nerd Font md-eye: gray like `new` and `menu`, the accent on the focused row.
++            let eye_style = Style::default().fg(if row.focused {
++                palette.accent
++            } else {
++                palette.overlay0
++            });
++            put_text(
++                buffer,
++                rect.right().saturating_sub(1),
++                rect.y + index as u16,
++                1,
++                "\u{f0208}",
++                eye_style,
++            );
++        }
+     }
+ }
+ 
++/// The connector in front of each line of a child row: the same glyphs and spacing as
++/// indented worktree children in the space panel (`render_workspace_rows`). A child of a
++/// child keeps the guide line of its parent while the parent has siblings below it.
++fn tree_prefix(tree: AgentTreePosition, row_index: usize) -> Option<String> {
++    let AgentTreePosition::Child { last, under } = tree else {
++        return None;
++    };
++    let guide = match under {
++        None => "",
++        Some(true) => "   ",
++        Some(false) => "\u{2502}  ",
++    };
++    let own = match (row_index, last) {
++        (0, true) => "\u{2514}\u{2500} ",
++        (0, false) => "\u{251c}\u{2500} ",
++        (_, true) => "     ",
++        (_, false) => "\u{2502}    ",
++    };
++    Some(format!("   {guide}{own}"))
++}
++
+ fn put_text(buffer: &mut Buffer, x: u16, y: u16, width: u16, text: &str, style: Style) {
+     for (offset, character) in text.chars().take(width as usize).enumerate() {
+         if let Some(cell) = buffer.cell_mut((x + offset as u16, y)) {
+@@ -394,3 +942,129 @@ fn sidebar_status_text(status: crate::api::schema::AgentStatus) -> &'static str
+         AgentStatus::Idle | AgentStatus::Unknown => "idle",
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::{nest_agent_order, AgentTreePosition};
++    use AgentTreePosition::{Child, Root};
++
++    fn nest(
++        order: &[&str],
++        parents: &[(&'static str, &'static str)],
++    ) -> Vec<(String, AgentTreePosition)> {
++        nest_agent_order(
++            order.iter().map(|pane_id| (*pane_id).to_owned()).collect(),
++            |pane_id| {
++                parents
++                    .iter()
++                    .find(|(child, _)| *child == pane_id)
++                    .map(|(_, parent)| *parent)
++            },
++        )
++    }
++
++    fn rows(expected: &[(&str, AgentTreePosition)]) -> Vec<(String, AgentTreePosition)> {
++        expected
++            .iter()
++            .map(|(pane_id, tree)| ((*pane_id).to_owned(), *tree))
++            .collect()
++    }
++
++    fn child(last: bool) -> AgentTreePosition {
++        Child { last, under: None }
++    }
++
++    fn grandchild(last: bool, parent_last: bool) -> AgentTreePosition {
++        Child {
++            last,
++            under: Some(parent_last),
++        }
++    }
++
++    #[test]
++    fn children_follow_their_parent_in_their_own_order() {
++        assert_eq!(
++            nest(
++                &["a", "b", "x", "c", "d"],
++                &[("x", "c"), ("b", "a"), ("d", "a")],
++            ),
++            rows(&[
++                ("a", Root),
++                ("b", child(false)),
++                ("d", child(true)),
++                ("c", Root),
++                ("x", child(true)),
++            ])
++        );
++    }
++
++    #[test]
++    fn children_of_a_missing_or_own_parent_stay_plain_rows() {
++        assert_eq!(
++            nest(&["a", "b", "c"], &[("b", "gone"), ("c", "c")]),
++            rows(&[("a", Root), ("b", Root), ("c", Root)])
++        );
++    }
++
++    #[test]
++    fn three_levels_nest_under_the_root() {
++        // a is the general coordinator, b and e coordinate, c and d belong to b, f to e.
++        assert_eq!(
++            nest(
++                &["a", "b", "c", "d", "e", "f", "z"],
++                &[("b", "a"), ("e", "a"), ("c", "b"), ("d", "b"), ("f", "e")],
++            ),
++            rows(&[
++                ("a", Root),
++                ("b", child(false)),
++                ("c", grandchild(false, false)),
++                ("d", grandchild(true, false)),
++                ("e", child(true)),
++                ("f", grandchild(true, true)),
++                ("z", Root),
++            ])
++        );
++    }
++
++    #[test]
++    fn deeper_agents_hang_under_their_level_one_ancestor() {
++        // d names c, which names b, which names a: d joins c under b.
++        assert_eq!(
++            nest(&["a", "b", "c", "d"], &[("b", "a"), ("c", "b"), ("d", "c")]),
++            rows(&[
++                ("a", Root),
++                ("b", child(true)),
++                ("c", grandchild(false, true)),
++                ("d", grandchild(true, true)),
++            ])
++        );
++    }
++
++    #[test]
++    fn cycles_flatten_and_a_cycle_keeps_its_followers_flat() {
++        assert_eq!(
++            nest(&["a", "b"], &[("a", "b"), ("b", "a")]),
++            rows(&[("a", Root), ("b", Root)])
++        );
++        assert_eq!(
++            nest(&["a", "b", "c"], &[("a", "b"), ("b", "a"), ("c", "a")]),
++            rows(&[("a", Root), ("b", Root), ("c", Root)])
++        );
++    }
++
++    #[test]
++    fn a_child_listed_before_its_parent_moves_under_it() {
++        assert_eq!(
++            nest(&["b", "a"], &[("b", "a")]),
++            rows(&[("a", Root), ("b", child(true))])
++        );
++        assert_eq!(
++            nest(&["c", "b", "a"], &[("c", "b"), ("b", "a")]),
++            rows(&[
++                ("a", Root),
++                ("b", child(true)),
++                ("c", grandchild(true, true)),
++            ])
++        );
++    }
++}
+diff --git a/src/client/shell/composition.rs b/src/client/shell/composition.rs
+index b7ab4a9..61da609 100644
+--- a/src/client/shell/composition.rs
++++ b/src/client/shell/composition.rs
+@@ -60,6 +60,8 @@ impl ClientShellState {
+             active_endpoint_id: &self.active_endpoint_id,
+             collapsed_endpoints: &self.collapsed_endpoints,
+             collapsed_groups: &self.collapsed_groups,
++            hidden_entries: &self.hidden_entries,
++            accounts: &self.accounts,
+             remote_collapsed_groups: &self.remote_collapsed_groups,
+             workspace_scroll: &mut self.workspace_scroll,
+             agent_scroll: &mut self.agent_scroll,
+@@ -216,6 +218,8 @@ impl ClientShellState {
+                 active_endpoint_id: &self.active_endpoint_id,
+                 collapsed_endpoints: &self.collapsed_endpoints,
+                 collapsed_groups: &self.collapsed_groups,
++                hidden_entries: &self.hidden_entries,
++                accounts: &self.accounts,
+                 remote_collapsed_groups: &self.remote_collapsed_groups,
+                 workspace_scroll: &mut self.workspace_scroll,
+                 agent_scroll: &mut self.agent_scroll,
+diff --git a/src/client/shell/config.rs b/src/client/shell/config.rs
+index 04a3ddb..8889a90 100644
+--- a/src/client/shell/config.rs
++++ b/src/client/shell/config.rs
+@@ -48,6 +48,8 @@ impl ClientShellState {
+             })
+             .collect::<Vec<_>>();
+         remote_collapsed_groups.sort_by(|left, right| left.profile_id.cmp(&right.profile_id));
++        let mut hidden_entries = self.hidden_entries.iter().cloned().collect::<Vec<_>>();
++        hidden_entries.sort();
+         let preferences = preferences::ClientChromePreferences {
+             sidebar_width: self.sidebar_width_manual.then_some(self.sidebar_width),
+             sidebar_section_split: self
+@@ -61,6 +63,7 @@ impl ClientShellState {
+                 .then_some(self.config.agent_panel_sort),
+             collapsed_groups,
+             remote_collapsed_groups,
++            hidden_entries,
+         };
+         if let Err(error) = preferences::store(path, preferences) {
+             self.set_endpoint_error(error);
+@@ -123,6 +126,7 @@ impl ClientShellConfig {
+             hide_tab_bar_when_single_tab: config.ui.hide_tab_bar_when_single_tab,
+             spaces: config.ui.sidebar.spaces.clone(),
+             agents: config.ui.sidebar.agents.clone(),
++            accounts: config.ui.sidebar.accounts.is_some(),
+             agent_panel_sort: config.ui.agent_panel_sort,
+             status_indicators: config.ui.status_indicators,
+             sound_enabled: config.ui.sound.enabled,
+@@ -350,6 +354,7 @@ impl ClientShellConfig {
+                 self.hide_tab_bar_when_single_tab = ui.hide_tab_bar_when_single_tab;
+                 self.spaces = ui.sidebar.spaces.clone();
+                 self.agents = ui.sidebar.agents.clone();
++                self.accounts = ui.sidebar.accounts.is_some();
+                 self.agent_panel_sort = ui.agent_panel_sort;
+                 self.status_indicators = ui.status_indicators;
+                 self.sound_enabled = ui.sound.enabled;
+diff --git a/src/client/shell/endpoint_agents.rs b/src/client/shell/endpoint_agents.rs
+index b56b41f..f89170e 100644
+--- a/src/client/shell/endpoint_agents.rs
++++ b/src/client/shell/endpoint_agents.rs
+@@ -71,8 +71,9 @@ pub(super) fn render_expanded(
+         agent_scroll,
+         hits,
+         |row| row.agent.rows.len(),
++        |_| false,
+         |buffer, rect, row, hits| {
+-            super::agent_sidebar::render_agent_row(buffer, rect, &row.agent, config);
++            super::agent_sidebar::render_agent_row(buffer, rect, &row.agent, config, None);
+             if row.stale {
+                 buffer.set_style(
+                     rect,
+@@ -147,6 +148,7 @@ fn agent_rows(
+                             &agent.pane_id,
+                             config,
+                             Some(&endpoint.label),
++                            super::agent_sidebar::AgentTreePosition::Root,
+                         )
+                     })
+                     .map(|agent| ((endpoint.endpoint_id.clone(), agent.pane_id.clone()), agent))
+diff --git a/src/client/shell/endpoint_sidebar.rs b/src/client/shell/endpoint_sidebar.rs
+index 9698248..3d4d651 100644
+--- a/src/client/shell/endpoint_sidebar.rs
++++ b/src/client/shell/endpoint_sidebar.rs
+@@ -553,6 +553,7 @@ pub(super) fn render_expanded(
+             }),
+         );
+     }
++    super::sidebar::render_sound_toggle(buffer, workspace_area, footer_y, config, hits);
+     super::endpoint_agents::render_expanded(
+         buffer,
+         detail_area,
+diff --git a/src/client/shell/mouse.rs b/src/client/shell/mouse.rs
+index 8e873d6..4555718 100644
+--- a/src/client/shell/mouse.rs
++++ b/src/client/shell/mouse.rs
+@@ -2038,6 +2038,10 @@ impl ClientShellState {
+                     outcome.repaint = true;
+                     return;
+                 }
++                if super::contains(self.hits.sound_toggle, point) {
++                    self.toggle_sound(outcome);
++                    return;
++                }
+                 if self.handle_endpoint_machine_click(point, outcome) {
+                     return;
+                 }
+@@ -2144,6 +2148,9 @@ impl ClientShellState {
+                 if self.handle_endpoint_agent_click(point, outcome) {
+                     return;
+                 }
++                if self.handle_entry_hide_click(point, outcome) {
++                    return;
++                }
+                 let agent_pane_id = self
+                     .hits
+                     .agents
+diff --git a/src/client/shell/preferences.rs b/src/client/shell/preferences.rs
+index 77cf90c..c514855 100644
+--- a/src/client/shell/preferences.rs
++++ b/src/client/shell/preferences.rs
+@@ -28,6 +28,8 @@ pub(super) struct ClientChromePreferences {
+     pub(super) collapsed_groups: Vec<String>,
+     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+     pub(super) remote_collapsed_groups: Vec<ClientRemoteCollapsedGroups>,
++    #[serde(default, skip_serializing_if = "Vec::is_empty")]
++    pub(super) hidden_entries: Vec<String>,
+ }
+ 
+ pub(super) fn path_for_local_endpoint(socket_path: &Path) -> PathBuf {
+diff --git a/src/client/shell/render.rs b/src/client/shell/render.rs
+index 248216c..b759b21 100644
+--- a/src/client/shell/render.rs
++++ b/src/client/shell/render.rs
+@@ -7,7 +7,7 @@ pub(in crate::client::shell) mod sidebar;
+ #[path = "../shell/tabs.rs"]
+ mod tabs;
+ 
+-pub(super) use super::agent_sidebar::{ordered_agent_pane_ids, render_agent_panel};
++pub(super) use super::agent_sidebar::{render_agent_panel, sidebar_agent_pane_ids};
+ pub(super) use super::aggregate_navigation::navigator_rows as client_navigator_rows;
+ pub(super) use overlays::{render_client_overlay, render_context_menu, render_global_menu};
+ pub(super) use sidebar::{render_collapsed_sidebar, render_sidebar, workspace_entries};
+@@ -235,6 +235,8 @@ pub(super) struct ShellRenderState<'a> {
+     pub(super) active_endpoint_id: &'a ClientEndpointId,
+     pub(super) collapsed_endpoints: &'a HashSet<ClientEndpointId>,
+     pub(super) collapsed_groups: &'a HashSet<String>,
++    pub(super) hidden_entries: &'a HashSet<String>,
++    pub(super) accounts: &'a super::accounts::AccountsPanel,
+     pub(super) remote_collapsed_groups: &'a HashMap<ClientEndpointId, HashSet<String>>,
+     pub(super) workspace_scroll: &'a mut usize,
+     pub(super) agent_scroll: &'a mut usize,
+@@ -331,6 +333,8 @@ pub(super) fn render_shell(
+         hits.machines.clear();
+         hits.workspaces.clear();
+         hits.agents.clear();
++        hits.entry_hide_toggles.clear();
++        hits.hidden_entry_rows.clear();
+         hits.endpoint_agents.clear();
+         hits.tab_scroll_left = Rect::default();
+         hits.tab_scroll_right = Rect::default();
+diff --git a/src/client/shell/settings.rs b/src/client/shell/settings.rs
+index b4474bc..694faf4 100644
+--- a/src/client/shell/settings.rs
++++ b/src/client/shell/settings.rs
+@@ -181,6 +181,36 @@ impl ClientShellState {
+         true
+     }
+ 
++    /// The eye on an entry hides it, with the children drawn under it; a row of the hidden
++    /// list brings it back. Kept by pane id in the client preferences.
++    pub(super) fn handle_entry_hide_click(
++        &mut self,
++        point: (u16, u16),
++        outcome: &mut ClientShellInput,
++    ) -> bool {
++        let hit = |hits: &[(Rect, String)]| {
++            hits.iter()
++                .find(|(rect, _)| super::contains(*rect, point))
++                .map(|(_, pane_id)| pane_id.clone())
++        };
++        if let Some(pane_id) = hit(&self.hits.entry_hide_toggles) {
++            self.hidden_entries.insert(pane_id);
++        } else if let Some(pane_id) = hit(&self.hits.hidden_entry_rows) {
++            self.hidden_entries.remove(&pane_id);
++        } else {
++            return false;
++        }
++        self.persist_chrome_preferences(outcome);
++        outcome.repaint = true;
++        true
++    }
++
++    /// The sidebar sound button: the same edit as the sound tab of settings.
++    pub(super) fn toggle_sound(&mut self, outcome: &mut ClientShellInput) {
++        let enabled = !self.config.sound_enabled;
++        self.save_settings_edit(crate::config::ConfigEdit::Sound(enabled), outcome);
++    }
++
+     pub(super) fn apply_settings_choice(&mut self, outcome: &mut ClientShellInput) {
+         let Some(ClientShellOverlay::Settings(settings)) = self.overlay.as_ref() else {
+             return;
+diff --git a/src/client/shell/sidebar.rs b/src/client/shell/sidebar.rs
+index 46c3a1a..af22543 100644
+--- a/src/client/shell/sidebar.rs
++++ b/src/client/shell/sidebar.rs
+@@ -127,7 +127,7 @@ pub(crate) fn render_collapsed_sidebar(
+         detail_area.width,
+         detail_area.height.saturating_sub(1),
+     );
+-    for (index, pane_id) in super::ordered_agent_pane_ids(snapshot, config.agent_panel_sort)
++    for (index, pane_id) in super::sidebar_agent_pane_ids(snapshot, config)
+         .into_iter()
+         .take(detail_content.height as usize)
+         .enumerate()
+@@ -211,10 +211,114 @@ pub(crate) fn render_sidebar(
+     } else {
+         Rect::new(area.right().saturating_sub(1), area.y, 1, area.height)
+     };
+-    let (workspace_area, detail_area) =
+-        crate::ui::expanded_sidebar_sections(area, state.sidebar_section_split);
+-    hits.sidebar_section_divider =
+-        crate::ui::sidebar_section_divider_rect(area, state.sidebar_section_split);
++    let (workspace_area, detail_area) = if config.accounts {
++        super::accounts::accounts_sidebar_sections(area, state.accounts)
++    } else {
++        crate::ui::expanded_sidebar_sections(area, state.sidebar_section_split)
++    };
++    // The accounts panel sizes itself, so its divider does not drag.
++    hits.sidebar_section_divider = if config.accounts {
++        Rect::default()
++    } else {
++        crate::ui::sidebar_section_divider_rect(area, state.sidebar_section_split)
++    };
++    if config.accounts {
++        super::accounts::render_accounts_panel(buffer, workspace_area, state.accounts, palette);
++    } else {
++        render_spaces_list(buffer, workspace_area, snapshot, config, state, hits);
++    }
++
++    let footer_y = workspace_area.bottom().saturating_sub(1);
++    if config.mouse_capture {
++        hits.new_workspace = Rect::new(
++            workspace_area.x,
++            footer_y,
++            5.min(workspace_area.width),
++            u16::from(workspace_area.height > 0),
++        );
++        put_text(
++            buffer,
++            workspace_area.x,
++            footer_y,
++            workspace_area.width,
++            " new",
++            Style::default().fg(palette.overlay0),
++        );
++        let attention = super::super::global_menu::global_menu_attention(snapshot);
++        let launcher_width = if attention { 8 } else { 6 }.min(workspace_area.width);
++        hits.global_launcher = Rect::new(
++            workspace_area.right().saturating_sub(launcher_width),
++            footer_y,
++            launcher_width,
++            1,
++        );
++        if attention {
++            let start_x = workspace_area.right().saturating_sub(6);
++            put_text(
++                buffer,
++                start_x,
++                footer_y,
++                2,
++                "● ",
++                Style::default()
++                    .fg(palette.accent)
++                    .add_modifier(Modifier::BOLD),
++            );
++            put_text(
++                buffer,
++                start_x.saturating_add(2),
++                footer_y,
++                4,
++                "menu",
++                Style::default().fg(palette.overlay0),
++            );
++        } else {
++            put_right_text(
++                buffer,
++                workspace_area,
++                footer_y,
++                "menu",
++                Style::default().fg(palette.overlay0),
++            );
++        }
++    }
++    render_sound_toggle(buffer, workspace_area, footer_y, config, hits);
++
++    super::render_agent_panel(
++        buffer,
++        detail_area,
++        snapshot,
++        config,
++        state.agent_scroll,
++        state.hidden_entries,
++        hits,
++    );
++
++    hits.sidebar_toggle = Rect::new(
++        area.right().saturating_sub(2),
++        area.bottom().saturating_sub(1),
++        u16::from(area.width > 1),
++        u16::from(area.height > 0),
++    );
++    put_text(
++        buffer,
++        hits.sidebar_toggle.x,
++        hits.sidebar_toggle.y,
++        hits.sidebar_toggle.width,
++        "«",
++        Style::default().fg(palette.overlay0),
++    );
++}
++
++fn render_spaces_list(
++    buffer: &mut Buffer,
++    workspace_area: Rect,
++    snapshot: &ClientShellSnapshot,
++    config: &ClientShellConfig,
++    state: &mut ShellRenderState<'_>,
++    hits: &mut ShellHitMap,
++) {
++    let palette = &config.palette;
+     put_text(
+         buffer,
+         workspace_area.x,
+@@ -374,84 +478,40 @@ pub(crate) fn render_sidebar(
+             Style::default().fg(palette.accent),
+         );
+     }
++}
+ 
+-    let footer_y = workspace_area.bottom().saturating_sub(1);
+-    if config.mouse_capture {
+-        hits.new_workspace = Rect::new(
+-            workspace_area.x,
+-            footer_y,
+-            5.min(workspace_area.width),
+-            u16::from(workspace_area.height > 0),
+-        );
+-        put_text(
+-            buffer,
+-            workspace_area.x,
+-            footer_y,
+-            workspace_area.width,
+-            " new",
+-            Style::default().fg(palette.overlay0),
+-        );
+-        let attention = super::super::global_menu::global_menu_attention(snapshot);
+-        let launcher_width = if attention { 8 } else { 6 }.min(workspace_area.width);
+-        hits.global_launcher = Rect::new(
+-            workspace_area.right().saturating_sub(launcher_width),
+-            footer_y,
+-            launcher_width,
+-            1,
+-        );
+-        if attention {
+-            let start_x = workspace_area.right().saturating_sub(6);
+-            put_text(
+-                buffer,
+-                start_x,
+-                footer_y,
+-                2,
+-                "● ",
+-                Style::default()
+-                    .fg(palette.accent)
+-                    .add_modifier(Modifier::BOLD),
+-            );
+-            put_text(
+-                buffer,
+-                start_x.saturating_add(2),
+-                footer_y,
+-                4,
+-                "menu",
+-                Style::default().fg(palette.overlay0),
+-            );
+-        } else {
+-            put_right_text(
+-                buffer,
+-                workspace_area,
+-                footer_y,
+-                "menu",
+-                Style::default().fg(palette.overlay0),
+-            );
+-        }
++/// Between `new` and `menu` on the spaces footer: a speaker that mutes or unmutes the
++/// notification sounds, the same `ui.sound.enabled` as the settings sound tab.
++pub(crate) fn render_sound_toggle(
++    buffer: &mut Buffer,
++    workspace_area: Rect,
++    footer_y: u16,
++    config: &ClientShellConfig,
++    hits: &mut ShellHitMap,
++) {
++    if !config.mouse_capture || workspace_area.height == 0 {
++        return;
+     }
+-
+-    super::render_agent_panel(
+-        buffer,
+-        detail_area,
+-        snapshot,
+-        config,
+-        state.agent_scroll,
+-        hits,
+-    );
+-
+-    hits.sidebar_toggle = Rect::new(
+-        area.right().saturating_sub(2),
+-        area.bottom().saturating_sub(1),
+-        u16::from(area.width > 1),
+-        u16::from(area.height > 0),
+-    );
++    // Nerd Font md-volume_high and md-volume_off: one column, in the gray of `new` and `menu`.
++    let icon = if config.sound_enabled {
++        "\u{f057e}"
++    } else {
++        "\u{f0581}"
++    };
++    let x = workspace_area.x + workspace_area.width.saturating_sub(1) / 2;
++    // One column of air on each side: an easier target, and never touching `new` or `menu`.
++    let target = Rect::new(x.saturating_sub(1), footer_y, 3, 1);
++    if target.x < hits.new_workspace.right() || target.right() > hits.global_launcher.x {
++        return;
++    }
++    hits.sound_toggle = target;
+     put_text(
+         buffer,
+-        hits.sidebar_toggle.x,
+-        hits.sidebar_toggle.y,
+-        hits.sidebar_toggle.width,
+-        "«",
+-        Style::default().fg(palette.overlay0),
++        x,
++        footer_y,
++        1,
++        icon,
++        Style::default().fg(config.palette.overlay0),
+     );
+ }
+ 
+diff --git a/src/client/shell/state.rs b/src/client/shell/state.rs
+index 5a73292..e60eb42 100644
+--- a/src/client/shell/state.rs
++++ b/src/client/shell/state.rs
+@@ -23,6 +23,8 @@ pub(crate) struct ClientShellConfig {
+     pub(super) hide_tab_bar_when_single_tab: bool,
+     pub(super) spaces: SpacesSidebarConfig,
+     pub(super) agents: crate::config::AgentsSidebarConfig,
++    /// `ui.sidebar.accounts` is set: account usage replaces the spaces list.
++    pub(super) accounts: bool,
+     pub(super) agent_panel_sort: crate::config::AgentPanelSortConfig,
+     pub(super) status_indicators: crate::config::StatusIndicatorStyle,
+     pub(super) sound_enabled: bool,
+@@ -94,12 +96,17 @@ pub(super) struct ShellHitMap {
+     pub(super) popup: Option<PaneHit>,
+     pub(super) pane_splits: Vec<PaneSplitHit>,
+     pub(super) agents: Vec<(Rect, String)>,
++    /// Eyes on the entries of the agent panel, with the pane id of the entry they hide.
++    pub(super) entry_hide_toggles: Vec<(Rect, String)>,
++    /// Rows of the hidden list at the bottom of the agent panel, with the pane id they bring back.
++    pub(super) hidden_entry_rows: Vec<(Rect, String)>,
+     pub(super) endpoint_agents: Vec<(Rect, ClientEndpointId, String)>,
+     pub(super) agent_body: Rect,
+     pub(super) agent_scrollbar: Rect,
+     pub(super) agent_scroll_metrics: Option<crate::pane::ScrollMetrics>,
+     pub(super) agent_max_scroll: usize,
+     pub(super) agent_sort_toggle: Rect,
++    pub(super) sound_toggle: Rect,
+     pub(super) sidebar_divider: Rect,
+     pub(super) sidebar_section_divider: Rect,
+     pub(super) sidebar_toggle: Rect,
+@@ -881,6 +888,10 @@ pub(crate) struct ClientShellState {
+     pub(super) workspace_press: Option<ClientWorkspacePress>,
+     pub(super) tab_press: Option<ClientTabPress>,
+     pub(super) collapsed_groups: HashSet<String>,
++    /// Pane ids of the entries hidden from the agent panel (`ui.sidebar.agents.hide_workspaces`).
++    pub(super) hidden_entries: HashSet<String>,
++    /// Account usage shown in place of the spaces list (`ui.sidebar.accounts`).
++    pub(super) accounts: super::accounts::AccountsPanel,
+     pub(super) remote_collapsed_groups: HashMap<ClientEndpointId, HashSet<String>>,
+     pub(super) workspace_scroll: usize,
+     pub(super) agent_scroll: usize,
+@@ -1055,6 +1066,8 @@ impl ClientShellState {
+             workspace_press: None,
+             tab_press: None,
+             collapsed_groups: preferences.collapsed_groups.into_iter().collect(),
++            hidden_entries: preferences.hidden_entries.into_iter().collect(),
++            accounts: Default::default(),
+             remote_collapsed_groups,
+             workspace_scroll: 0,
+             agent_scroll: 0,
+diff --git a/src/client/shell/tests/agents_worktrees_notifications.rs b/src/client/shell/tests/agents_worktrees_notifications.rs
+index df09f46..ce6a476 100644
+--- a/src/client/shell/tests/agents_worktrees_notifications.rs
++++ b/src/client/shell/tests/agents_worktrees_notifications.rs
+@@ -1682,3 +1682,309 @@ fn semantic_notifications_use_client_policy_and_stable_navigation_targets() {
+     assert!(state.visible_notification.is_none());
+     assert_eq!(state.pending_notifications.len(), 1);
+ }
++
++pub(super) fn coordinator_with_children() -> ClientShellSnapshot {
++    let mut projected = snapshot();
++    projected.tabs[0].label = "coordinatore".into();
++    projected.tabs[0].custom_label = true;
++    let mut children_tab = projected.tabs[0].clone();
++    children_tab.tab_id = "tab_2".into();
++    children_tab.number = 2;
++    children_tab.label = "filoni".into();
++    children_tab.focused = false;
++    projected.tabs.push(children_tab);
++    for (pane_id, label) in [("pane_2", "pr-chat-tab"), ("pane_3", "pr-docs-graph")] {
++        let mut pane = projected.panes[0].clone();
++        pane.pane_id = pane_id.into();
++        pane.tab_id = "tab_2".into();
++        pane.label = Some(label.into());
++        pane.focused = false;
++        projected.panes.push(pane);
++    }
++    let agent = |pane_id: &str, tab_id: &str, agent: &str, parent: Option<&str>| ClientShellAgent {
++        pane_id: pane_id.into(),
++        workspace_id: "ws_1".into(),
++        tab_id: tab_id.into(),
++        name: None,
++        display_agent: None,
++        agent: Some(agent.into()),
++        title: None,
++        terminal_title: None,
++        terminal_title_stripped: None,
++        agent_status: AgentStatus::Idle,
++        state_change_seq: 1,
++        state_labels: Vec::new(),
++        tokens: parent
++            .map(|parent| vec![("padre".into(), parent.into())])
++            .unwrap_or_default(),
++        focused: pane_id == "pane_1",
++    };
++    // Listed child first: the tree, not the snapshot order, puts the parent on top.
++    projected.agents = vec![
++        agent("pane_2", "tab_2", "codex", Some("pane_1")),
++        agent("pane_1", "tab_1", "claude", None),
++        agent("pane_3", "tab_2", "claude", Some("pane_1")),
++    ];
++    projected
++}
++
++pub(super) fn agent_tree_config() -> Config {
++    let mut config = Config::default();
++    config.ui.sidebar.agents.rows = vec![
++        vec![
++            crate::config::AgentSidebarToken::StateIcon,
++            crate::config::AgentSidebarToken::Tab,
++            crate::config::AgentSidebarToken::Agent,
++        ],
++        vec![crate::config::AgentSidebarToken::Workspace],
++    ];
++    config.ui.sidebar.agents.parent_token = Some("padre".into());
++    config.ui.sidebar.agents.child_rows = Some(vec![vec![
++        crate::config::AgentSidebarToken::StateIcon,
++        crate::config::AgentSidebarToken::Pane,
++    ]]);
++    config
++}
++
++pub(super) fn sidebar_lines(state: &mut ClientShellState) -> Vec<String> {
++    let frame = state.compose(106, 30).expect("agent tree frame");
++    frame_rows(&frame)
++        .into_iter()
++        .map(|row| {
++            // The last sidebar column is the border with the pane area.
++            row.chars()
++                .take(state.sidebar_width.saturating_sub(1) as usize)
++                .collect::<String>()
++                .trim_end()
++                .to_owned()
++        })
++        .collect()
++}
++
++pub(super) fn agent_hits(state: &ClientShellState) -> Vec<&str> {
++    state
++        .hits
++        .agents
++        .iter()
++        .map(|(_, pane_id)| pane_id.as_str())
++        .collect()
++}
++
++#[test]
++fn agent_tree_draws_children_under_their_parent_without_separator() {
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(&agent_tree_config()));
++    state.set_snapshot(Box::new(coordinator_with_children()));
++    state.set_pane_surface(surface());
++
++    let lines = sidebar_lines(&mut state);
++    let parent = lines
++        .iter()
++        .position(|line| line == " ○ coordinatore · claude")
++        .unwrap_or_else(|| panic!("parent row: {lines:#?}"));
++    assert_eq!(
++        &lines[parent..parent + 4],
++        [
++            " ○ coordinatore · claude",
++            "   client-shell",
++            "   ├─ ○ pr-chat-tab",
++            "   └─ ○ pr-docs-graph",
++        ],
++        "sidebar: {lines:#?}"
++    );
++    assert!(!lines.iter().any(|line| line.contains("─ ·")));
++    assert_eq!(agent_hits(&state), ["pane_1", "pane_2", "pane_3"]);
++
++    let mut focus = ClientShellInput::default();
++    state.record_binding(
++        crate::input::KeybindMatch::Action(crate::input::KeybindAction::FocusAgent(1)),
++        &mut focus,
++    );
++    assert!(matches!(
++        &focus.actions[..],
++        [ClientShellAction::Endpoint { request, .. }]
++            if matches!(
++                &request.method,
++                crate::api::schema::Method::PaneFocus(target) if target.pane_id == "pane_2"
++            )
++    ));
++
++    state.sidebar_collapsed = true;
++    state.compose(106, 30).expect("compact agent tree frame");
++    assert_eq!(agent_hits(&state), ["pane_1", "pane_2", "pane_3"]);
++}
++
++#[test]
++fn agent_tree_keeps_children_packed_and_indents_their_extra_rows() {
++    let mut config = agent_tree_config();
++    config.ui.sidebar.agents.row_gap = 1;
++    config.ui.sidebar.agents.child_rows = Some(vec![
++        vec![
++            crate::config::AgentSidebarToken::StateIcon,
++            crate::config::AgentSidebarToken::Pane,
++        ],
++        vec![crate::config::AgentSidebarToken::Agent],
++    ]);
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
++    state.set_snapshot(Box::new(coordinator_with_children()));
++    state.set_pane_surface(surface());
++
++    let lines = sidebar_lines(&mut state);
++    let parent = lines
++        .iter()
++        .position(|line| line == " ○ coordinatore · claude")
++        .unwrap_or_else(|| panic!("parent row: {lines:#?}"));
++    assert_eq!(
++        &lines[parent..parent + 6],
++        [
++            " ○ coordinatore · claude",
++            "   client-shell",
++            "   ├─ ○ pr-chat-tab",
++            "   │    codex",
++            "   └─ ○ pr-docs-graph",
++            "        claude",
++        ],
++        "sidebar: {lines:#?}"
++    );
++}
++
++#[test]
++fn agent_tree_stays_flat_without_parent_token() {
++    let mut config = agent_tree_config();
++    config.ui.sidebar.agents.parent_token = None;
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
++    state.set_snapshot(Box::new(coordinator_with_children()));
++    state.set_pane_surface(surface());
++
++    let lines = sidebar_lines(&mut state);
++    assert!(
++        !lines
++            .iter()
++            .any(|line| line.contains('├') || line.contains('└')),
++        "sidebar: {lines:#?}"
++    );
++    assert!(lines.iter().any(|line| line == " ○ filoni · codex"));
++}
++
++#[test]
++fn children_without_a_drawn_parent_keep_their_child_rows_in_place() {
++    let mut priority = agent_tree_config();
++    priority.ui.agent_panel_sort = crate::config::AgentPanelSortConfig::Priority;
++    let mut without_parent = coordinator_with_children();
++    without_parent
++        .agents
++        .retain(|agent| agent.pane_id != "pane_1");
++    for (config, projected) in [
++        (priority, coordinator_with_children()),
++        (agent_tree_config(), without_parent),
++    ] {
++        let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
++        state.set_snapshot(Box::new(projected));
++        state.set_pane_surface(surface());
++
++        let lines = sidebar_lines(&mut state);
++        assert!(
++            !lines
++                .iter()
++                .any(|line| line.contains('├') || line.contains('└')),
++            "sidebar: {lines:#?}"
++        );
++        assert!(
++            lines.iter().any(|line| line == " ○ pr-chat-tab"),
++            "sidebar: {lines:#?}"
++        );
++        assert!(!lines.iter().any(|line| line.contains("filoni")));
++    }
++}
++
++pub(super) fn spaces_footer(state: &mut ClientShellState) -> String {
++    let lines = sidebar_lines(state);
++    lines[state.hits.new_workspace.y as usize].clone()
++}
++
++#[test]
++fn sound_toggle_sits_between_new_and_menu() {
++    for (enabled, icon) in [(true, '\u{f057e}'), (false, '\u{f0581}')] {
++        let mut config = agent_tree_config();
++        config.ui.sound.enabled = enabled;
++        let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
++        state.set_snapshot(Box::new(coordinator_with_children()));
++        state.set_pane_surface(surface());
++
++        let footer = spaces_footer(&mut state);
++        let gap = " ".repeat(8);
++        assert_eq!(footer, format!(" new{gap}{icon}{gap}menu"));
++        let toggle = state.hits.sound_toggle;
++        assert_eq!(toggle, Rect::new(11, state.hits.new_workspace.y, 3, 1));
++        assert!(toggle.x >= state.hits.new_workspace.right());
++        assert!(toggle.right() <= state.hits.global_launcher.x);
++    }
++}
++
++#[test]
++fn sound_toggle_click_saves_the_setting_and_reloads_the_server() {
++    let _guard = crate::config::test_config_env_lock()
++        .lock()
++        .unwrap_or_else(|poisoned| poisoned.into_inner());
++    let dir = std::env::temp_dir().join(format!(
++        "herdr-shell-sound-toggle-{}-{}",
++        std::process::id(),
++        std::time::SystemTime::now()
++            .duration_since(std::time::UNIX_EPOCH)
++            .expect("clock after epoch")
++            .as_nanos()
++    ));
++    let path = dir.join("config.toml");
++    std::fs::create_dir_all(&dir).expect("temp config dir");
++    std::fs::write(&path, "onboarding = false\n").expect("temp config");
++    std::env::set_var(crate::config::CONFIG_PATH_ENV_VAR, &path);
++
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(&agent_tree_config()));
++    state.set_snapshot(Box::new(coordinator_with_children()));
++    state.set_pane_surface(surface());
++    state.compose(106, 30).expect("sidebar frame");
++    let click = |state: &mut ClientShellState| {
++        let toggle = state.hits.sound_toggle;
++        state.handle_raw_events(vec![RawInputEvent::Mouse(crossterm::event::MouseEvent {
++            kind: MouseEventKind::Down(MouseButton::Left),
++            column: toggle.x + 1,
++            row: toggle.y,
++            modifiers: KeyModifiers::empty(),
++        })])
++    };
++    let reloads_server = |input: &ClientShellInput| {
++        input.actions.iter().any(|action| {
++            matches!(
++                action,
++                ClientShellAction::Endpoint { request, .. }
++                    if matches!(
++                        request.method,
++                        crate::api::schema::Method::ServerReloadConfig(_)
++                    )
++            )
++        })
++    };
++
++    let muted = click(&mut state);
++    let saved = std::fs::read_to_string(&path).expect("saved config");
++    assert!(!state.config.sound_enabled);
++    assert!(saved.starts_with("onboarding = false\n"), "config: {saved}");
++    assert!(
++        saved.contains("[ui.sound]\nenabled = false"),
++        "config: {saved}"
++    );
++    assert!(reloads_server(&muted));
++    let footer = spaces_footer(&mut state);
++    assert!(footer.contains('\u{f0581}'), "footer: {footer:?}");
++
++    let unmuted = click(&mut state);
++    let saved = std::fs::read_to_string(&path).expect("saved config");
++    assert!(state.config.sound_enabled);
++    assert!(
++        saved.contains("[ui.sound]\nenabled = true"),
++        "config: {saved}"
++    );
++    assert!(reloads_server(&unmuted));
++
++    std::env::remove_var(crate::config::CONFIG_PATH_ENV_VAR);
++    std::fs::remove_dir_all(dir).expect("remove temp config");
++}
+diff --git a/src/client/shell/tests/mod.rs b/src/client/shell/tests/mod.rs
+index 05bfc26..0fbda9e 100644
+--- a/src/client/shell/tests/mod.rs
++++ b/src/client/shell/tests/mod.rs
+@@ -261,4 +261,5 @@ mod link_hover;
+ mod mobile;
+ mod mouse_selection;
+ mod popup_focus_projection;
++mod sidebar_accounts;
+ mod startup_overlays;
+diff --git a/src/client/shell/tests/sidebar_accounts.rs b/src/client/shell/tests/sidebar_accounts.rs
+new file mode 100644
+index 0000000..26e7139
+--- /dev/null
++++ b/src/client/shell/tests/sidebar_accounts.rs
+@@ -0,0 +1,630 @@
++use super::*;
++use crate::client::shell::accounts::AccountUsage;
++
++const NOW: i64 = 1_800_000_000;
++const HOUR: i64 = 3_600;
++const DAY: i64 = 86_400;
++
++fn account(name: &str, used: f64, reset_in: i64, active: bool) -> AccountUsage {
++    AccountUsage {
++        name: name.into(),
++        used_percent: used,
++        resets_at: Some(NOW + reset_in),
++        active,
++    }
++}
++
++fn sample_accounts() -> Vec<AccountUsage> {
++    vec![
++        account("work-shared", 100.0, DAY * 2 + HOUR, false),
++        account("secondaccount", 100.0, DAY * 4 + 18 * HOUR, false),
++        account("first max", 56.0, 19 * HOUR, true),
++        account("first team", 69.0, DAY * 5 + 10 * HOUR, false),
++        account("codex", 80.0, DAY * 5 + 8 * HOUR, false),
++    ]
++}
++
++fn accounts_config() -> Config {
++    let mut config = super::agents_worktrees_notifications::agent_tree_config();
++    config.ui.sidebar_width = 30;
++    config.ui.sidebar.accounts = Some(crate::config::AccountsSidebarConfig {
++        command: "herdr-account".into(),
++        interval_seconds: 60,
++    });
++    config
++}
++
++fn lines(state: &mut ClientShellState) -> Vec<String> {
++    super::agents_worktrees_notifications::sidebar_lines(state)
++}
++
++/// Sidebar lines of a 40-row terminal, where the two-workspace list fits without scrolling.
++fn tall_lines(state: &mut ClientShellState) -> Vec<String> {
++    let frame = state.compose(106, 40).expect("tall frame");
++    frame_rows(&frame)
++        .into_iter()
++        .map(|row| {
++            row.chars()
++                .take(state.sidebar_width.saturating_sub(1) as usize)
++                .collect::<String>()
++                .trim_end()
++                .to_owned()
++        })
++        .collect()
++}
++
++fn accounts_state(config: &Config) -> ClientShellState {
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(config));
++    state.set_snapshot(Box::new(
++        super::agents_worktrees_notifications::coordinator_with_children(),
++    ));
++    state.set_pane_surface(surface());
++    state
++}
++
++#[test]
++fn accounts_replace_the_spaces_list_at_the_default_width() {
++    let mut state = accounts_state(&accounts_config());
++    state.set_accounts(Ok(sample_accounts()), NOW);
++
++    let lines = lines(&mut state);
++    assert_eq!(
++        &lines[..10],
++        [
++            " accounts              weekly",
++            "   work-shared   ▰▰▰▰▰▰▰   2g",
++            "   secondaccount ▰▰▰▰▰▰▰   5g",
++            " ● first max     ▰▰▰▰▱▱▱  19h",
++            "   first team    ▰▰▰▰▰▱▱   5g",
++            "   codex         ▰▰▰▰▰▰▱   5g",
++            "",
++            " new          \u{f057e}          menu",
++            "─────────────────────────────",
++            " agents               grouped",
++        ],
++        "sidebar: {lines:#?}"
++    );
++    assert!(!lines.iter().any(|line| line.contains("spaces")));
++    assert_eq!(state.hits.sidebar_section_divider, Rect::default());
++    assert_eq!(state.hits.sound_toggle.y, 7);
++}
++
++#[test]
++fn a_narrow_sidebar_shortens_the_bar_before_the_names() {
++    let mut config = accounts_config();
++    config.ui.sidebar_width = 26;
++    let mut state = accounts_state(&config);
++    state.set_accounts(Ok(sample_accounts()), NOW);
++
++    let lines = lines(&mut state);
++    assert_eq!(lines[1], "   work-shared ▰▰▰▰▰   2g");
++    assert_eq!(lines[2], "   secondacco… ▰▰▰▰▰   5g");
++}
++
++#[test]
++fn bar_colors_follow_usage() {
++    let mut state = accounts_state(&accounts_config());
++    state.set_accounts(Ok(sample_accounts()), NOW);
++    let frame = state.compose(106, 30).expect("frame");
++    let palette = state.config.palette.clone();
++    let fg =
++        |x: u16, y: u16| frame.cells[usize::from(y) * usize::from(frame.width) + usize::from(x)].fg;
++    let packed = crate::protocol::color_to_u32;
++    // work-shared is full: red; first max at 56%: the text color; codex at 80%: yellow.
++    assert_eq!(fg(17, 1), packed(palette.red));
++    assert_eq!(fg(17, 3), packed(palette.text));
++    assert_eq!(fg(17, 5), packed(palette.yellow));
++    assert_eq!(fg(23, 3), packed(palette.surface1));
++    assert_eq!(fg(1, 3), packed(palette.green));
++}
++
++#[test]
++fn loading_and_unavailable_keep_the_footer() {
++    let mut state = accounts_state(&accounts_config());
++    let loading = lines(&mut state);
++    assert_eq!(loading[0], " accounts              weekly");
++    assert_eq!(loading[1], " loading");
++    assert!(loading[3].starts_with(" new"), "sidebar: {loading:#?}");
++
++    state.set_accounts(Err("proxy down".into()), NOW);
++    let unavailable = lines(&mut state);
++    assert_eq!(unavailable[1], " unavailable");
++    assert!(unavailable[3].starts_with(" new"));
++}
++
++#[test]
++fn without_accounts_the_spaces_list_stays() {
++    let mut config = accounts_config();
++    config.ui.sidebar.accounts = None;
++    let mut state = accounts_state(&config);
++    state.set_accounts(Ok(sample_accounts()), NOW);
++    let lines = lines(&mut state);
++    assert!(lines[0].starts_with(" spaces"), "sidebar: {lines:#?}");
++    assert!(!lines.iter().any(|line| line.contains("accounts")));
++}
++
++#[test]
++fn a_short_terminal_keeps_room_for_the_agents() {
++    // 14 rows: the five accounts would want 8, the agents keep 6.
++    let mut state = accounts_state(&accounts_config());
++    state.set_accounts(Ok(sample_accounts()), NOW);
++    let frame = state.compose(106, 14).expect("short frame");
++    let rows = frame_rows(&frame);
++    let agents = rows
++        .iter()
++        .position(|row| row.starts_with(" agents"))
++        .expect("agents header");
++    // Six rows stay for the agent panel: its divider, its header and the agents.
++    assert_eq!(agents, 14 - 6 + 1, "rows: {rows:#?}");
++    assert!(rows.iter().any(|row| row.starts_with(" new")));
++}
++
++fn with_terminals(mut snapshot: ClientShellSnapshot) -> ClientShellSnapshot {
++    let mut first = snapshot.panes[0].clone();
++    first.pane_id = "pane_0".into();
++    first.label = Some("check-proxy".into());
++    first.focused = false;
++    let mut last = snapshot.panes[0].clone();
++    last.pane_id = "pane_9".into();
++    last.label = None;
++    last.cwd = Some("/home/user/development-workspace".into());
++    last.foreground_cwd = None;
++    last.focused = false;
++    snapshot.panes.insert(0, first);
++    snapshot.panes.push(last);
++    snapshot
++}
++
++fn terminals_config() -> Config {
++    let mut config = super::agents_worktrees_notifications::agent_tree_config();
++    config.ui.sidebar_width = 30;
++    config.ui.sidebar.agents.terminals = true;
++    config
++}
++
++fn terminals_state(config: &Config) -> ClientShellState {
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(config));
++    state.set_snapshot(Box::new(with_terminals(
++        super::agents_worktrees_notifications::coordinator_with_children(),
++    )));
++    state.set_pane_surface(surface());
++    state
++}
++
++fn agent_panel(lines: &[String]) -> Vec<String> {
++    let header = lines
++        .iter()
++        .position(|line| line.starts_with(" agents"))
++        .expect("agents header");
++    lines[header + 2..]
++        .iter()
++        .take_while(|line| !line.is_empty())
++        .cloned()
++        .collect()
++}
++
++fn click(state: &mut ClientShellState, rect: Rect) -> ClientShellInput {
++    state.handle_raw_events(vec![RawInputEvent::Mouse(crossterm::event::MouseEvent {
++        kind: MouseEventKind::Down(MouseButton::Left),
++        column: rect.x + 2,
++        row: rect.y,
++        modifiers: KeyModifiers::empty(),
++    })])
++}
++
++fn focuses(input: &ClientShellInput, pane: &str) -> bool {
++    input.actions.iter().any(|action| {
++        matches!(
++            action,
++            ClientShellAction::Endpoint { request, .. }
++                if matches!(
++                    &request.method,
++                    crate::api::schema::Method::PaneFocus(target) if target.pane_id == pane
++                )
++        )
++    })
++}
++
++#[test]
++fn terminals_join_the_agents_in_pane_order() {
++    let mut state = terminals_state(&terminals_config());
++    let lines = lines(&mut state);
++    assert_eq!(
++        agent_panel(&lines),
++        [
++            " \u{f018d} coordinatore · check-proxy",
++            "   client-shell",
++            " ○ coordinatore · claude",
++            "   client-shell",
++            "   ├─ ○ pr-chat-tab",
++            "   └─ ○ pr-docs-graph",
++            " \u{f018d} coordinatore",
++            "   client-shell",
++        ],
++        "sidebar: {lines:#?}"
++    );
++    assert_eq!(
++        super::agents_worktrees_notifications::agent_hits(&state),
++        ["pane_0", "pane_1", "pane_2", "pane_3", "pane_9"]
++    );
++
++    let terminal = state.hits.agents[0].0;
++    let input = click(&mut state, terminal);
++    assert!(focuses(&input, "pane_0"));
++
++    // Agent navigation still counts agents only.
++    let mut focus = ClientShellInput::default();
++    state.record_binding(
++        crate::input::KeybindMatch::Action(crate::input::KeybindAction::FocusAgent(0)),
++        &mut focus,
++    );
++    assert!(focuses(&focus, "pane_1"));
++}
++
++#[test]
++fn named_terminals_stay_out_of_the_list() {
++    let mut config = terminals_config();
++    config.ui.sidebar.agents.terminals_ignore = vec!["check-proxy".into()];
++    let mut state = terminals_state(&config);
++    let lines = lines(&mut state);
++    assert_eq!(
++        agent_panel(&lines),
++        [
++            " ○ coordinatore · claude",
++            "   client-shell",
++            "   ├─ ○ pr-chat-tab",
++            "   └─ ○ pr-docs-graph",
++            " \u{f018d} coordinatore",
++            "   client-shell",
++        ],
++        "sidebar: {lines:#?}"
++    );
++    assert_eq!(
++        super::agents_worktrees_notifications::agent_hits(&state),
++        ["pane_1", "pane_2", "pane_3", "pane_9"]
++    );
++}
++
++#[test]
++fn terminals_stay_out_unless_enabled() {
++    let mut state = terminals_state(&super::agents_worktrees_notifications::agent_tree_config());
++    let lines = lines(&mut state);
++    assert!(!lines.iter().any(|line| line.contains('\u{f018d}')));
++    assert_eq!(
++        super::agents_worktrees_notifications::agent_hits(&state),
++        ["pane_1", "pane_2", "pane_3"]
++    );
++}
++
++#[test]
++fn an_unnamed_terminal_in_an_unnamed_tab_shows_its_folder() {
++    let mut snapshot = snapshot();
++    snapshot.agents.clear();
++    snapshot.tabs.truncate(1);
++    snapshot.tabs[0].custom_label = false;
++    snapshot.panes.truncate(1);
++    snapshot.panes[0].label = None;
++    snapshot.panes[0].cwd = Some("/home/user/development-workspace".into());
++    snapshot.panes[0].foreground_cwd = Some("/home/user/atlas".into());
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(&terminals_config()));
++    state.set_snapshot(Box::new(snapshot));
++    state.set_pane_surface(surface());
++    let lines = lines(&mut state);
++    assert_eq!(
++        agent_panel(&lines)[0],
++        " \u{f018d} atlas",
++        "sidebar: {lines:#?}"
++    );
++}
++
++fn two_workspaces() -> ClientShellSnapshot {
++    let mut snapshot =
++        with_terminals(super::agents_worktrees_notifications::coordinator_with_children());
++    let mut workspace = snapshot.workspaces[0].clone();
++    workspace.workspace_id = "ws_2".into();
++    workspace.label = "atlas".into();
++    workspace.focused = false;
++    workspace.number = 2;
++    snapshot.workspaces.push(workspace);
++    let mut tab = snapshot.tabs[0].clone();
++    tab.tab_id = "tab_9".into();
++    tab.workspace_id = "ws_2".into();
++    tab.label = "parse".into();
++    tab.focused = false;
++    snapshot.tabs.push(tab);
++    for (pane_id, label) in [("pane_20", "migrazione"), ("pane_21", "staging-log")] {
++        let mut pane = snapshot.panes[1].clone();
++        pane.pane_id = pane_id.into();
++        pane.workspace_id = "ws_2".into();
++        pane.tab_id = "tab_9".into();
++        pane.label = Some(label.into());
++        pane.focused = false;
++        snapshot.panes.push(pane);
++    }
++    let mut agent = snapshot.agents[1].clone();
++    agent.pane_id = "pane_20".into();
++    agent.workspace_id = "ws_2".into();
++    agent.tab_id = "tab_9".into();
++    agent.agent_status = AgentStatus::Blocked;
++    agent.focused = false;
++    snapshot.agents.push(agent);
++    snapshot
++}
++
++fn hiding_config() -> Config {
++    let mut config = terminals_config();
++    config.ui.sidebar.agents.hide_workspaces = true;
++    config
++}
++
++fn hiding_state(config: &Config) -> ClientShellState {
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(config));
++    state.set_snapshot(Box::new(two_workspaces()));
++    state.set_pane_surface(surface());
++    state
++}
++
++#[test]
++fn eyes_sit_on_the_workspace_rows() {
++    let mut state = hiding_state(&hiding_config());
++    let lines = tall_lines(&mut state);
++    let eye = "\u{f0208}";
++    assert_eq!(
++        agent_panel(&lines),
++        [
++            " \u{f018d} coordinatore · check-proxy".to_owned(),
++            format!("   client-shell             {eye}"),
++            " ○ coordinatore · claude".to_owned(),
++            format!("   client-shell             {eye}"),
++            "   ├─ ○ pr-chat-tab".to_owned(),
++            "   └─ ○ pr-docs-graph".to_owned(),
++            " \u{f018d} coordinatore".to_owned(),
++            format!("   client-shell             {eye}"),
++            " ● parse · claude".to_owned(),
++            format!("   atlas                    {eye}"),
++            " \u{f018d} parse · staging-log".to_owned(),
++            format!("   atlas                    {eye}"),
++        ],
++        "sidebar: {lines:#?}"
++    );
++    // Children have no eye of their own, and no eye sits under the sidebar toggle.
++    assert_eq!(state.hits.entry_hide_toggles.len(), 5);
++    let toggle = state.hits.sidebar_toggle;
++    assert!(state
++        .hits
++        .entry_hide_toggles
++        .iter()
++        .all(|(rect, _)| rect.y != toggle.y));
++}
++
++#[test]
++fn an_eye_hides_its_entry_and_the_hidden_row_brings_it_back() {
++    let _guard = crate::config::test_config_env_lock()
++        .lock()
++        .unwrap_or_else(|poisoned| poisoned.into_inner());
++    let path = std::env::temp_dir().join(format!(
++        "herdr-hidden-workspaces-{}-{}.json",
++        std::process::id(),
++        std::time::SystemTime::now()
++            .duration_since(std::time::UNIX_EPOCH)
++            .expect("clock after epoch")
++            .as_nanos()
++    ));
++    let config =
++        || ClientShellConfig::from_config(&hiding_config()).with_preferences_path(path.clone());
++    let mut state = ClientShellState::new(config());
++    state.set_snapshot(Box::new(two_workspaces()));
++    state.set_pane_surface(surface());
++    tall_lines(&mut state);
++
++    let eye = state
++        .hits
++        .entry_hide_toggles
++        .iter()
++        .find(|(_, pane_id)| pane_id == "pane_20")
++        .expect("pane_20 eye")
++        .0;
++    let hide = click(&mut state, Rect::new(eye.x.saturating_sub(2), eye.y, 1, 1));
++    assert!(hide.repaint);
++    assert!(!focuses(&hide, "pane_20"));
++    let lines_hidden = tall_lines(&mut state);
++    let panel_hidden = agent_panel(&lines_hidden);
++    assert!(!panel_hidden
++        .iter()
++        .any(|line| line.contains("parse · claude")));
++    assert!(
++        panel_hidden
++            .iter()
++            .any(|line| line.contains("parse · staging-log")),
++        "the other atlas entry stays: {lines_hidden:#?}"
++    );
++    let hidden_header = lines_hidden
++        .iter()
++        .position(|line| line == " hidden")
++        .unwrap_or_else(|| panic!("hidden list: {lines_hidden:#?}"));
++    assert_eq!(
++        lines_hidden[hidden_header + 1],
++        " \u{f0209} parse · claude      ● 1  1"
++    );
++    assert_eq!(
++        hidden_header + 2,
++        lines_hidden.len() - 1,
++        "the toggle row stays last"
++    );
++
++    // Remembered by pane id across clients.
++    let saved = std::fs::read_to_string(&path).expect("saved preferences");
++    let saved: serde_json::Value = serde_json::from_str(&saved).expect("preferences json");
++    assert_eq!(saved["hidden_entries"], serde_json::json!(["pane_20"]));
++    let mut restarted = ClientShellState::new(config());
++    restarted.set_snapshot(Box::new(two_workspaces()));
++    restarted.set_pane_surface(surface());
++    assert!(tall_lines(&mut restarted)
++        .iter()
++        .any(|line| line == " hidden"));
++
++    let row = state.hits.hidden_entry_rows[0].0;
++    let show = click(&mut state, row);
++    assert!(show.repaint);
++    let lines_shown = tall_lines(&mut state);
++    assert!(agent_panel(&lines_shown)
++        .iter()
++        .any(|line| line.contains("parse · claude")));
++    assert!(!lines_shown.iter().any(|line| line == " hidden"));
++    let _ = std::fs::remove_file(&path);
++}
++
++#[test]
++fn eyes_stay_off_unless_enabled() {
++    let mut state = hiding_state(&terminals_config());
++    state.hidden_entries.insert("pane_20".into());
++    let lines = tall_lines(&mut state);
++    assert!(!lines.iter().any(|line| line.contains('\u{f0208}')));
++    assert!(agent_panel(&lines)
++        .iter()
++        .any(|line| line.contains("atlas")));
++    assert!(state.hits.entry_hide_toggles.is_empty());
++}
++
++/// Two independent entries share a workspace name, and hiding one must leave
++/// the other where it is.
++#[test]
++fn an_eye_hides_only_its_own_entry() {
++    let mut state = hiding_state(&hiding_config());
++    tall_lines(&mut state);
++    let eye = state
++        .hits
++        .entry_hide_toggles
++        .iter()
++        .find(|(_, pane_id)| pane_id == "pane_20")
++        .expect("pane_20 eye")
++        .0;
++    click(&mut state, Rect::new(eye.x.saturating_sub(2), eye.y, 1, 1));
++    let lines = tall_lines(&mut state);
++    let panel = agent_panel(&lines);
++    assert!(
++        !panel.iter().any(|line| line.contains("parse · claude")),
++        "sidebar: {lines:#?}"
++    );
++    assert!(
++        panel
++            .iter()
++            .any(|line| line.contains("parse · staging-log")),
++        "the other atlas entry stays: {lines:#?}"
++    );
++}
++
++/// A coordinator takes its children with it, and the terminal that shares its workspace stays.
++#[test]
++fn hiding_a_coordinator_hides_its_children_only() {
++    let mut state = hiding_state(&hiding_config());
++    tall_lines(&mut state);
++    let eye = state
++        .hits
++        .entry_hide_toggles
++        .iter()
++        .find(|(_, pane_id)| pane_id == "pane_1")
++        .expect("coordinator eye")
++        .0;
++    click(&mut state, Rect::new(eye.x.saturating_sub(2), eye.y, 1, 1));
++    let lines = tall_lines(&mut state);
++    let panel = agent_panel(&lines);
++    for gone in ["coordinatore · claude", "pr-chat-tab", "pr-docs-graph"] {
++        assert!(
++            !panel.iter().any(|line| line.contains(gone)),
++            "{gone} stays: {lines:#?}"
++        );
++    }
++    assert!(
++        panel
++            .iter()
++            .any(|line| line.contains("coordinatore · check-proxy")),
++        "the terminals of the workspace stay: {lines:#?}"
++    );
++    let hidden_header = lines
++        .iter()
++        .position(|line| line == " hidden")
++        .unwrap_or_else(|| panic!("hidden list: {lines:#?}"));
++    // One row for the coordinator, counting its two children.
++    assert_eq!(
++        lines[hidden_header + 1],
++        " \u{f0209} coordinatore · claude    3",
++        "hidden list: {lines:#?}"
++    );
++    assert_eq!(hidden_header + 2, lines.len() - 1, "one hidden entry only");
++}
++
++/// A coordinator of coordinators: `pane_1` is the general one, `pane_2` coordinates
++/// `pane_3` and `pane_4`, and `pane_5` is a plain child of the general one.
++fn three_levels() -> ClientShellSnapshot {
++    let mut snapshot = super::agents_worktrees_notifications::coordinator_with_children();
++    for (pane_id, label) in [("pane_4", "pr-bis"), ("pane_5", "pr-dev")] {
++        let mut pane = snapshot.panes[0].clone();
++        pane.pane_id = pane_id.into();
++        pane.label = Some(label.into());
++        pane.focused = false;
++        snapshot.panes.push(pane);
++        let mut agent = snapshot.agents[2].clone();
++        agent.pane_id = pane_id.into();
++        agent.focused = false;
++        snapshot.agents.push(agent);
++    }
++    for agent in &mut snapshot.agents {
++        let parent = match agent.pane_id.as_str() {
++            "pane_3" | "pane_4" => Some("pane_2"),
++            _ => None,
++        };
++        if let Some(parent) = parent {
++            agent.tokens = vec![("padre".into(), parent.into())];
++        }
++    }
++    snapshot
++}
++
++#[test]
++fn a_coordinator_of_coordinators_draws_three_levels() {
++    let mut config = terminals_config();
++    config.ui.sidebar.agents.terminals = false;
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
++    state.set_snapshot(Box::new(three_levels()));
++    state.set_pane_surface(surface());
++    let lines = tall_lines(&mut state);
++    assert_eq!(
++        agent_panel(&lines),
++        [
++            " ○ coordinatore · claude".to_owned(),
++            "   client-shell".to_owned(),
++            "   ├─ ○ pr-chat-tab".to_owned(),
++            "   │  ├─ ○ pr-docs-graph".to_owned(),
++            "   │  └─ ○ pr-bis".to_owned(),
++            "   └─ ○ pr-dev".to_owned(),
++        ],
++        "sidebar: {lines:#?}"
++    );
++}
++
++#[test]
++fn the_eye_of_the_general_coordinator_hides_the_whole_tree() {
++    let mut config = hiding_config();
++    config.ui.sidebar.agents.terminals = false;
++    let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
++    state.set_snapshot(Box::new(three_levels()));
++    state.set_pane_surface(surface());
++    tall_lines(&mut state);
++    // Only the root has an eye.
++    assert_eq!(state.hits.entry_hide_toggles.len(), 1);
++    let eye = state.hits.entry_hide_toggles[0].0;
++    click(&mut state, Rect::new(eye.x.saturating_sub(2), eye.y, 1, 1));
++    let lines = tall_lines(&mut state);
++    let panel = agent_panel(&lines);
++    assert!(panel.is_empty(), "sidebar: {lines:#?}");
++    let hidden_header = lines
++        .iter()
++        .position(|line| line == " hidden")
++        .unwrap_or_else(|| panic!("hidden list: {lines:#?}"));
++    assert_eq!(
++        lines[hidden_header + 1],
++        " \u{f0209} coordinatore · claude    5",
++        "hidden list: {lines:#?}"
++    );
++}
+diff --git a/src/config.rs b/src/config.rs
+index 925423d..b8fc77b 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -37,6 +37,8 @@ pub use self::{
+     theme::{parse_color, CustomThemeColors, ModeThemeColors, ThemeConfig, THEME_NAMES},
+     window_title::{WindowTitlePart, WindowTitleTemplate, WindowTitleToken},
+ };
++#[cfg(test)]
++pub(crate) use sidebar::AccountsSidebarConfig;
+ 
+ pub(crate) use self::keybinds::parse_key_combo;
+ pub(crate) use self::write::{update_file_at, write_edit, ConfigEdit};
+diff --git a/src/config/model.rs b/src/config/model.rs
+index 29802fd..8b27600 100644
+--- a/src/config/model.rs
++++ b/src/config/model.rs
+@@ -974,6 +974,9 @@ pub struct UiConfig {
+     pub pane_borders: PaneBordersConfig,
+     /// Draw borders along the outside edge of the pane area. Default: true.
+     pub pane_outer_borders: bool,
++    /// Keep the top border on the outside edge while pane_outer_borders is
++    /// disabled, so every pane keeps its title. Default: false.
++    pub pane_outer_top_border: bool,
+     /// Draw interactive scrollbars beside terminal panes. Default: true.
+     pub pane_scrollbars: bool,
+     /// Keep split panes visually separated instead of sharing divider borders. Default: true.
+@@ -1215,6 +1218,7 @@ impl Default for UiConfig {
+             prompt_new_workspace_name: false,
+             pane_borders: PaneBordersConfig::Auto,
+             pane_outer_borders: true,
++            pane_outer_top_border: false,
+             pane_scrollbars: true,
+             pane_gaps: true,
+             show_agent_labels_on_pane_borders: false,
+@@ -1524,6 +1528,7 @@ status_indicators = "symbols"
+         assert!(default_config.ui.pane_outer_borders);
+         assert!(default_config.ui.pane_scrollbars);
+         assert!(default_config.ui.pane_gaps);
++        assert!(!default_config.ui.pane_outer_top_border);
+         assert!(!default_config.ui.show_agent_labels_on_pane_borders);
+         assert!(!default_config.ui.hide_tab_bar_when_single_tab);
+         assert_eq!(
+@@ -1537,6 +1542,7 @@ status_indicators = "symbols"
+ [ui]
+ pane_borders = "always"
+ pane_outer_borders = false
++pane_outer_top_border = true
+ pane_scrollbars = false
+ pane_gaps = true
+ show_agent_labels_on_pane_borders = true
+@@ -1554,6 +1560,7 @@ tab_bar_right_separator = " · "
+         let config: Config = toml::from_str(toml).unwrap();
+         assert_eq!(config.ui.pane_borders, PaneBordersConfig::Always);
+         assert!(!config.ui.pane_outer_borders);
++        assert!(config.ui.pane_outer_top_border);
+         assert!(!config.ui.pane_scrollbars);
+         assert!(config.ui.pane_gaps);
+         assert!(config.ui.show_agent_labels_on_pane_borders);
+diff --git a/src/config/sidebar.rs b/src/config/sidebar.rs
+index 9a4cb5e..5e5092c 100644
+--- a/src/config/sidebar.rs
++++ b/src/config/sidebar.rs
+@@ -230,17 +230,20 @@ where
+             "unknown sidebar token `{value}`; custom tokens must start with `$`"
+         ));
+     };
+-    if name.is_empty()
+-        || name.len() > 32
+-        || !name
+-            .chars()
+-            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
+-    {
++    if !is_custom_token_name(name) {
+         return Err(format!("invalid custom sidebar token `{value}`"));
+     }
+     Ok(T::from(name.to_string()))
+ }
+ 
++fn is_custom_token_name(name: &str) -> bool {
++    !name.is_empty()
++        && name.len() <= 32
++        && name
++            .chars()
++            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
++}
++
+ fn serialize_styled_token<S>(
+     name: String,
+     style: SidebarTokenStyle,
+@@ -419,6 +422,26 @@ where
+     Ok(rows_by_agent)
+ }
+ 
++fn deserialize_parent_token<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
++where
++    D: serde::Deserializer<'de>,
++{
++    let name = String::deserialize(deserializer)?;
++    if !is_custom_token_name(&name) {
++        return Err(serde::de::Error::custom(format!(
++            "invalid sidebar parent_token `{name}`; use a pane metadata token name without `$`"
++        )));
++    }
++    Ok(Some(name))
++}
++
++fn deserialize_child_rows<'de, D>(deserializer: D) -> Result<Option<AgentSidebarRows>, D::Error>
++where
++    D: serde::Deserializer<'de>,
++{
++    deserialize_sidebar_rows(deserializer).map(Some)
++}
++
+ #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+ #[serde(default)]
+ pub struct AgentsSidebarConfig {
+@@ -427,6 +450,34 @@ pub struct AgentsSidebarConfig {
+     #[serde(default, deserialize_with = "deserialize_rows_by_agent")]
+     pub rows_by_agent: BTreeMap<String, AgentSidebarRows>,
+     pub row_gap: u16,
++    /// Pane metadata token whose value names the pane id of a parent agent.
++    /// Agents that report it are drawn indented under that parent.
++    #[serde(
++        default,
++        skip_serializing_if = "Option::is_none",
++        deserialize_with = "deserialize_parent_token"
++    )]
++    pub parent_token: Option<String>,
++    /// Rows for agents drawn under a parent; agents fall back to their usual rows.
++    #[serde(
++        default,
++        skip_serializing_if = "Option::is_none",
++        deserialize_with = "deserialize_child_rows"
++    )]
++    pub child_rows: Option<AgentSidebarRows>,
++    /// Lists panes without an agent (plain terminals) among the agents.
++    #[serde(default, skip_serializing_if = "is_false")]
++    pub terminals: bool,
++    /// Names of panes that `terminals` never lists, such as a scratch pad that follows you.
++    #[serde(default, skip_serializing_if = "Vec::is_empty")]
++    pub terminals_ignore: Vec<String>,
++    /// Draws an eye on each top-level entry that hides that entry and the children under it.
++    #[serde(default, skip_serializing_if = "is_false")]
++    pub hide_workspaces: bool,
++}
++
++fn is_false(value: &bool) -> bool {
++    !*value
+ }
+ 
+ impl AgentsSidebarConfig {
+@@ -435,6 +486,12 @@ impl AgentsSidebarConfig {
+             .and_then(|agent| self.rows_by_agent.get(crate::detect::agent_label(agent)))
+             .unwrap_or(&self.rows)
+     }
++
++    pub(crate) fn rows_for_child(&self, agent: Option<Agent>) -> &AgentSidebarRows {
++        self.child_rows
++            .as_ref()
++            .unwrap_or_else(|| self.rows_for_agent(agent))
++    }
+ }
+ 
+ impl Default for AgentsSidebarConfig {
+@@ -451,6 +508,11 @@ impl Default for AgentsSidebarConfig {
+             ],
+             rows_by_agent: BTreeMap::new(),
+             row_gap: DEFAULT_SIDEBAR_ROW_GAP,
++            parent_token: None,
++            child_rows: None,
++            terminals: false,
++            terminals_ignore: Vec::new(),
++            hide_workspaces: false,
+         }
+     }
+ }
+@@ -475,11 +537,59 @@ impl Default for SpacesSidebarConfig {
+     }
+ }
+ 
++const DEFAULT_ACCOUNTS_INTERVAL_SECONDS: u64 = 60;
++const MIN_ACCOUNTS_INTERVAL_SECONDS: u64 = 10;
++const MAX_ACCOUNTS_INTERVAL_SECONDS: u64 = 3600;
++
++fn default_accounts_interval_seconds() -> u64 {
++    DEFAULT_ACCOUNTS_INTERVAL_SECONDS
++}
++
++fn deserialize_accounts_command<'de, D>(deserializer: D) -> Result<String, D::Error>
++where
++    D: serde::Deserializer<'de>,
++{
++    let command = String::deserialize(deserializer)?;
++    if command.trim().is_empty() {
++        return Err(serde::de::Error::custom(
++            "ui.sidebar.accounts.command must not be empty",
++        ));
++    }
++    Ok(command)
++}
++
++fn deserialize_accounts_interval<'de, D>(deserializer: D) -> Result<u64, D::Error>
++where
++    D: serde::Deserializer<'de>,
++{
++    let seconds = u64::deserialize(deserializer)?;
++    if !(MIN_ACCOUNTS_INTERVAL_SECONDS..=MAX_ACCOUNTS_INTERVAL_SECONDS).contains(&seconds) {
++        return Err(serde::de::Error::custom(format!(
++            "ui.sidebar.accounts.interval_seconds must be between {MIN_ACCOUNTS_INTERVAL_SECONDS} and {MAX_ACCOUNTS_INTERVAL_SECONDS}"
++        )));
++    }
++    Ok(seconds)
++}
++
++/// Replaces the spaces list with account usage read from a command's JSON output.
++#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
++pub struct AccountsSidebarConfig {
++    #[serde(deserialize_with = "deserialize_accounts_command")]
++    pub command: String,
++    #[serde(
++        default = "default_accounts_interval_seconds",
++        deserialize_with = "deserialize_accounts_interval"
++    )]
++    pub interval_seconds: u64,
++}
++
+ #[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize, Serialize)]
+ #[serde(default)]
+ pub struct SidebarConfig {
+     pub agents: AgentsSidebarConfig,
+     pub spaces: SpacesSidebarConfig,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub accounts: Option<AccountsSidebarConfig>,
+ }
+ 
+ #[cfg(test)]
+@@ -503,6 +613,8 @@ mod tests {
+         );
+         assert!(config.agents.rows_by_agent.is_empty());
+         assert_eq!(config.agents.row_gap, 0);
++        assert_eq!(config.agents.parent_token, None);
++        assert_eq!(config.agents.child_rows, None);
+         assert_eq!(
+             config.spaces.rows,
+             vec![
+@@ -726,4 +838,148 @@ rows = [[{ token = "$status", rules = [{ contains = "error", bold = true }] }]]
+             );
+         }
+     }
++
++    #[test]
++    fn parses_parent_token_and_child_rows() {
++        let config: crate::config::Config = toml::from_str(
++            r#"
++[ui.sidebar.agents]
++rows = [["state_icon", "tab", "agent"], ["workspace"]]
++parent_token = "padre"
++child_rows = [["state_icon", "pane"]]
++
++[ui.sidebar.agents.rows_by_agent]
++codex = [["agent"]]
++"#,
++        )
++        .expect("agent tree config");
++
++        let agents = &config.ui.sidebar.agents;
++        assert_eq!(agents.parent_token.as_deref(), Some("padre"));
++        let child_rows = vec![vec![AgentSidebarToken::StateIcon, AgentSidebarToken::Pane]];
++        assert_eq!(agents.child_rows.as_ref(), Some(&child_rows));
++        assert_eq!(agents.rows_for_child(Some(Agent::Codex)), &child_rows);
++        assert_eq!(
++            agents.rows_for_agent(Some(Agent::Codex)),
++            &vec![vec![AgentSidebarToken::Agent]]
++        );
++
++        let encoded = toml::to_string(&config.ui.sidebar).unwrap();
++        assert_eq!(
++            toml::from_str::<SidebarConfig>(&encoded).unwrap(),
++            config.ui.sidebar
++        );
++    }
++
++    #[test]
++    fn child_rows_fall_back_to_agent_rows() {
++        let mut config = AgentsSidebarConfig {
++            rows: vec![vec![AgentSidebarToken::Workspace]],
++            ..Default::default()
++        };
++        config
++            .rows_by_agent
++            .insert("pi".into(), vec![vec![AgentSidebarToken::Agent]]);
++
++        assert_eq!(config.rows_for_child(None), &config.rows);
++        assert_eq!(
++            config.rows_for_child(Some(Agent::Pi)),
++            &vec![vec![AgentSidebarToken::Agent]]
++        );
++        assert!(!toml::to_string(&config).unwrap().contains("parent_token"));
++    }
++
++    #[test]
++    fn parses_terminals_hide_workspaces_and_accounts() {
++        let config: crate::config::Config = toml::from_str(
++            r#"
++[ui.sidebar.agents]
++terminals = true
++terminals_ignore = ["bozza"]
++hide_workspaces = true
++
++[ui.sidebar.accounts]
++command = "herdr-account"
++interval_seconds = 120
++"#,
++        )
++        .expect("sidebar config");
++
++        let sidebar = &config.ui.sidebar;
++        assert!(sidebar.agents.terminals);
++        assert_eq!(sidebar.agents.terminals_ignore, ["bozza"]);
++        assert!(sidebar.agents.hide_workspaces);
++        assert_eq!(
++            sidebar.accounts,
++            Some(AccountsSidebarConfig {
++                command: "herdr-account".into(),
++                interval_seconds: 120,
++            })
++        );
++        let encoded = toml::to_string(sidebar).unwrap();
++        assert_eq!(toml::from_str::<SidebarConfig>(&encoded).unwrap(), *sidebar);
++
++        let defaulted: crate::config::Config =
++            toml::from_str("[ui.sidebar.accounts]\ncommand = \"x\"\n").expect("accounts");
++        assert_eq!(
++            defaulted
++                .ui
++                .sidebar
++                .accounts
++                .map(|accounts| accounts.interval_seconds),
++            Some(60)
++        );
++    }
++
++    #[test]
++    fn new_sidebar_keys_stay_off_and_out_of_the_default_config() {
++        let config = SidebarConfig::default();
++        assert!(!config.agents.terminals);
++        assert!(config.agents.terminals_ignore.is_empty());
++        assert!(!config.agents.hide_workspaces);
++        assert_eq!(config.accounts, None);
++        let encoded = toml::to_string(&config).unwrap();
++        for key in [
++            "terminals",
++            "terminals_ignore",
++            "hide_workspaces",
++            "accounts",
++        ] {
++            assert!(!encoded.contains(key), "{key} in {encoded}");
++        }
++    }
++
++    #[test]
++    fn rejects_empty_account_commands_and_out_of_range_intervals() {
++        for input in [
++            "[ui.sidebar.accounts]\ncommand = \"  \"\n",
++            "[ui.sidebar.accounts]\ncommand = \"x\"\ninterval_seconds = 5\n",
++            "[ui.sidebar.accounts]\ncommand = \"x\"\ninterval_seconds = 3601\n",
++            "[ui.sidebar.accounts]\ninterval_seconds = 60\n",
++        ] {
++            assert!(
++                toml::from_str::<crate::config::Config>(input).is_err(),
++                "accepted {input:?}"
++            );
++        }
++    }
++
++    #[test]
++    fn rejects_invalid_parent_tokens_and_oversized_child_rows() {
++        let long = "x".repeat(33);
++        for token in ["", "$padre", "bad.name", long.as_str()] {
++            let input = format!("[ui.sidebar.agents]\nparent_token = \"{token}\"\n");
++            assert!(
++                toml::from_str::<crate::config::Config>(&input).is_err(),
++                "accepted parent_token {token:?}"
++            );
++        }
++        let too_many_rows = std::iter::repeat_n("[\"agent\"]", MAX_SIDEBAR_ROWS + 1)
++            .collect::<Vec<_>>()
++            .join(",");
++        let input = format!("[ui.sidebar.agents]\nchild_rows = [{too_many_rows}]\n");
++        assert!(toml::from_str::<crate::config::Config>(&input).is_err());
++        let input = "[ui.sidebar.agents]\nchild_rows = [[\"summary\"]]\n";
++        assert!(toml::from_str::<crate::config::Config>(input).is_err());
++    }
+ }
+diff --git a/src/main.rs b/src/main.rs
+index f97e7e2..0b049f5 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -301,6 +301,10 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
+ # Disable for tmux-style internal splitters without an outside frame.
+ # pane_outer_borders = true
+ 
++# Keep the top border along the outside edge while pane_outer_borders is false,
++# so every pane keeps its title.
++# pane_outer_top_border = false
++
+ # Draw interactive scrollbars beside terminal panes.
+ # Set false to reclaim the scrollbar column and keep it out of terminal-native selections.
+ # pane_scrollbars = true
+@@ -353,6 +357,11 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
+ # Blank rows between agent entries. Set to 1 to restore the previous spacing.
+ # row_gap = 0
+ # rows = [["state_icon", "machine", "workspace", "tab"], ["agent"]]
++# Optional agent tree: an agent whose pane reports this metadata token with the pane id
++# of another agent is drawn indented under it, in the grouped order.
++# parent_token = "parent"
++# Optional rows for agents that report a parent, nested or not; without it they use their usual rows.
++# child_rows = [["state_icon", "pane"]]
+ # Optional canonical agent IDs replace the default rows for matching agents.
+ # [ui.sidebar.agents.rows_by_agent]
+ # claude = [["state_icon", "machine", "workspace", "tab"], ["terminal_title_stripped"], ["agent"]]
+@@ -821,6 +830,28 @@ mod tests {
+         assert!(accent < sidebar);
+     }
+ 
++    #[test]
++    fn default_config_agent_sidebar_example_parses_when_uncommented() {
++        let start = DEFAULT_CONFIG.find("# [ui.sidebar.agents]").unwrap();
++        let end = start
++            + DEFAULT_CONFIG[start..]
++                .find("# Expanded space rows")
++                .unwrap();
++        let example = DEFAULT_CONFIG[start..end]
++            .lines()
++            .filter_map(|line| line.strip_prefix("# "))
++            .filter(|line| line.starts_with('[') || line.contains(" = "))
++            .collect::<Vec<_>>()
++            .join("\n");
++        let config: config::Config =
++            toml::from_str(&example).expect("uncommented agent sidebar example");
++
++        let agents = &config.ui.sidebar.agents;
++        assert_eq!(agents.parent_token.as_deref(), Some("parent"));
++        assert!(agents.child_rows.is_some());
++        assert!(agents.rows_by_agent.contains_key("claude"));
++    }
++
+     #[test]
+     fn nested_herdr_blocks_when_env_is_set() {
+         let config = config::Config::default();
+diff --git a/src/ui.rs b/src/ui.rs
+index 4ec80db..b9ea477 100644
+--- a/src/ui.rs
++++ b/src/ui.rs
+@@ -34,8 +34,8 @@ pub(crate) use self::scrollbar::{
+ };
+ pub(crate) use self::sidebar::{
+     agent_panel_entries_from, expanded_sidebar_sections, resolved_token_spans, sidebar_agent_rows,
+-    sidebar_section_divider_rect, sidebar_space_rows, AgentPanelEntry, AgentTokenContext,
+-    ResolvedToken, ResolvedTokenKind, SpaceTokenContext,
++    sidebar_agent_rows_from, sidebar_section_divider_rect, sidebar_space_rows, AgentPanelEntry,
++    AgentTokenContext, ResolvedToken, ResolvedTokenKind, SpaceTokenContext,
+ };
+ use self::status::copy_feedback_rect;
+ pub(crate) use self::status::{render_config_diagnostic_buffer, render_copy_feedback_buffer};
+diff --git a/src/ui/panes.rs b/src/ui/panes.rs
+index 6a91f18..d9e13c9 100644
+--- a/src/ui/panes.rs
++++ b/src/ui/panes.rs
+@@ -51,8 +51,12 @@ fn terminal_inner_rect_for(pane_inner: Rect, scrollbar_gutter: bool) -> Rect {
+ }
+ 
+ fn zoomed_pane_borders(app: &AppState, multi_pane: bool) -> Borders {
+-    if app.pane_borders.shows_borders(multi_pane) && app.pane_outer_borders {
++    if !app.pane_borders.shows_borders(multi_pane) {
++        Borders::NONE
++    } else if app.pane_outer_borders {
+         Borders::ALL
++    } else if app.pane_outer_top_border {
++        Borders::TOP
+     } else {
+         Borders::NONE
+     }
+@@ -89,6 +93,7 @@ pub(crate) fn new_pane_terminal_size(
+             app.pane_borders,
+             app.pane_gaps,
+             app.pane_outer_borders,
++            app.pane_outer_top_border,
+         );
+         pane_inner_rect(infos[index].rect, infos[index].borders)
+     };
+@@ -137,6 +142,7 @@ pub(crate) fn new_layout_terminal_sizes(
+         app.pane_borders,
+         app.pane_gaps,
+         app.pane_outer_borders,
++        app.pane_outer_top_border,
+     )
+     .into_iter()
+     .map(|info| new_terminal_size(app, pane_inner_rect(info.rect, info.borders)))
+@@ -200,6 +206,7 @@ pub(crate) fn apply_pane_chrome(
+     pane_borders: crate::config::PaneBordersConfig,
+     pane_gaps: bool,
+     pane_outer_borders: bool,
++    pane_outer_top_border: bool,
+ ) -> Vec<PaneInfo> {
+     let multi_pane = panes.len() > 1;
+     let bordered = pane_borders.shows_borders(multi_pane);
+@@ -247,7 +254,7 @@ pub(crate) fn apply_pane_chrome(
+                     if info.rect.x == outer_left {
+                         borders.remove(Borders::LEFT);
+                     }
+-                    if info.rect.y == outer_top {
++                    if info.rect.y == outer_top && !pane_outer_top_border {
+                         borders.remove(Borders::TOP);
+                     }
+                     if info.rect.x.saturating_add(info.rect.width) == outer_right {
+@@ -345,6 +352,7 @@ pub(super) fn resize_tab_panes(
+         app.pane_borders,
+         app.pane_gaps,
+         app.pane_outer_borders,
++        app.pane_outer_top_border,
+     ) {
+         let pane_inner = pane_inner_rect(info.rect, info.borders);
+ 
+@@ -421,6 +429,7 @@ pub(super) fn compute_pane_infos_for_tab(
+         app.pane_borders,
+         app.pane_gaps,
+         app.pane_outer_borders,
++        app.pane_outer_top_border,
+     );
+ 
+     for info in &mut pane_infos {
+@@ -1060,6 +1069,7 @@ mod tests {
+             PaneBordersConfig::Auto,
+             false,
+             true,
++            false,
+         );
+         let left = infos.iter().find(|info| info.id == root).unwrap();
+         let right = infos.iter().find(|info| info.id == right).unwrap();
+@@ -1081,6 +1091,7 @@ mod tests {
+             PaneBordersConfig::Auto,
+             false,
+             true,
++            false,
+         );
+         let top = infos.iter().find(|info| info.id == root).unwrap();
+         let bottom = infos.iter().find(|info| info.id == bottom).unwrap();
+@@ -1102,6 +1113,7 @@ mod tests {
+             PaneBordersConfig::Auto,
+             false,
+             false,
++            false,
+         );
+         let left = infos.iter().find(|info| info.id == root).unwrap();
+         let right = infos.iter().find(|info| info.id == right).unwrap();
+@@ -1110,6 +1122,30 @@ mod tests {
+         assert_eq!(right.borders, Borders::LEFT);
+     }
+ 
++    #[test]
++    fn outer_top_border_keeps_every_pane_title_without_the_outer_frame() {
++        let mut workspace = Workspace::test_new("test");
++        let root = workspace.tabs[0].root_pane;
++        let right = workspace.test_split(ratatui::layout::Direction::Horizontal);
++        workspace.tabs[0].layout.focus_pane(root);
++        let below = workspace.test_split(ratatui::layout::Direction::Vertical);
++
++        let infos = apply_pane_chrome(
++            workspace.tabs[0].layout.panes(Rect::new(0, 0, 100, 20)),
++            PaneBordersConfig::Auto,
++            false,
++            false,
++            true,
++        );
++        let top_left = infos.iter().find(|info| info.id == root).unwrap();
++        let bottom_left = infos.iter().find(|info| info.id == below).unwrap();
++        let right = infos.iter().find(|info| info.id == right).unwrap();
++
++        assert_eq!(top_left.borders, Borders::TOP);
++        assert_eq!(bottom_left.borders, Borders::TOP);
++        assert_eq!(right.borders, Borders::TOP | Borders::LEFT);
++    }
++
+     #[test]
+     fn pane_gaps_keep_independent_bordered_panes() {
+         let mut workspace = Workspace::test_new("test");
+@@ -1122,6 +1158,7 @@ mod tests {
+             PaneBordersConfig::Auto,
+             true,
+             true,
++            false,
+         );
+         let left = infos.iter().find(|info| info.id == root).unwrap();
+         let right = infos.iter().find(|info| info.id == right).unwrap();
+@@ -1143,6 +1180,7 @@ mod tests {
+             PaneBordersConfig::Off,
+             true,
+             true,
++            false,
+         );
+         let left = infos.iter().find(|info| info.id == root).unwrap();
+         let right = infos.iter().find(|info| info.id == right).unwrap();
+@@ -1163,6 +1201,7 @@ mod tests {
+             PaneBordersConfig::Off,
+             false,
+             true,
++            false,
+         );
+ 
+         for info in infos {
+@@ -1181,6 +1220,7 @@ mod tests {
+             PaneBordersConfig::Auto,
+             false,
+             true,
++            false,
+         );
+         assert_eq!(default_infos[0].borders, Borders::NONE);
+ 
+@@ -1189,6 +1229,7 @@ mod tests {
+             PaneBordersConfig::Always,
+             false,
+             true,
++            false,
+         );
+         assert_eq!(framed_infos[0].borders, Borders::ALL);
+ 
+@@ -1197,6 +1238,7 @@ mod tests {
+             PaneBordersConfig::Always,
+             false,
+             false,
++            false,
+         );
+         assert_eq!(no_outer_infos[0].borders, Borders::NONE);
+     }
+diff --git a/src/ui/sidebar.rs b/src/ui/sidebar.rs
+index cbf6f1a..fe08468 100644
+--- a/src/ui/sidebar.rs
++++ b/src/ui/sidebar.rs
+@@ -7,8 +7,9 @@ use ratatui::{
+ };
+ 
+ pub(crate) use self::tokens::{
+-    agent_rows as sidebar_agent_rows, space_rows as sidebar_space_rows, AgentTokenContext,
+-    ResolvedToken, ResolvedTokenKind, SpaceTokenContext,
++    agent_rows as sidebar_agent_rows, agent_rows_from as sidebar_agent_rows_from,
++    space_rows as sidebar_space_rows, AgentTokenContext, ResolvedToken, ResolvedTokenKind,
++    SpaceTokenContext,
+ };
+ use super::text::{display_width, truncate_end};
+ use crate::app::state::Palette;
+diff --git a/src/ui/sidebar/tokens.rs b/src/ui/sidebar/tokens.rs
+index c1e38aa..1525f17 100644
+--- a/src/ui/sidebar/tokens.rs
++++ b/src/ui/sidebar/tokens.rs
+@@ -69,9 +69,19 @@ pub(crate) fn agent_rows(
+     context: AgentTokenContext<'_>,
+     state_text: &str,
+ ) -> Vec<Vec<ResolvedToken>> {
+-    config
+-        .rows_for_agent(context.canonical_agent)
+-        .iter()
++    agent_rows_from(
++        config.rows_for_agent(context.canonical_agent),
++        context,
++        state_text,
++    )
++}
++
++pub(crate) fn agent_rows_from(
++    rows: &[Vec<AgentSidebarToken>],
++    context: AgentTokenContext<'_>,
++    state_text: &str,
++) -> Vec<Vec<ResolvedToken>> {
++    rows.iter()
+         .filter_map(|row| {
+             let resolved = row
+                 .iter()

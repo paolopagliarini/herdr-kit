@@ -1,0 +1,21 @@
+# L'aspetto di Ghostty che si vede nel video. Facoltativo: Herdr funziona anche senza.
+theme = light:vs-chiaro,dark:vs-scuro
+font-size = 13.5
+adjust-cell-height = 15%
+window-padding-x = 18,14
+window-padding-y = 12,10
+cursor-style = bar
+copy-on-select = clipboard
+
+# Shift+Invio va a capo in Claude Code invece di inviare
+keybind = shift+enter=text:\x1b\r
+
+# Scorciatoie Mac per Herdr: mandano il suo prefisso (Ctrl+B) e un tasto
+# Cmd+D divide a destra, Cmd+U divide sotto, Cmd+T nuova scheda, Cmd+N nuovo progetto
+# Cmd+L esce lasciando vivi gli agenti, Cmd+X chiude il progetto (chiede conferma)
+keybind = cmd+d=text:\x02v
+keybind = cmd+u=text:\x02-
+keybind = cmd+t=text:\x02c
+keybind = cmd+n=text:\x02N
+keybind = cmd+l=text:\x02q
+keybind = cmd+x=text:\x02D

@@ -1,0 +1,63 @@
+# herdr-kit: la configurazione di Herdr che si vede nel video.
+# Dopo una modifica: herdr server reload-config
+
+onboarding = false
+
+# I colori li prende dal tuo terminale, chiaro o scuro.
+[theme]
+name = "terminal"
+auto_switch = true
+light_name = "terminal"
+dark_name = "terminal"
+
+# Il fondo e la riga selezionata. Se il tuo terminale ha un altro colore di fondo, mettilo in panel_bg.
+[theme.custom.dark]
+panel_bg = "#1E1E1E"
+active_row_bg = "#264F78"
+
+[theme.custom.light]
+panel_bg = "#FAF8F3"
+active_row_bg = "#ADD6FF"
+overlay0 = "#000000"
+overlay1 = "#000000"
+subtext0 = "#000000"
+mauve = "#000000"
+
+# Spento perché l'aggiornamento di Herdr toglie le modifiche del kit.
+[update]
+version_check = false
+
+[ui]
+prompt_new_tab_name = false
+sidebar_width = 30
+# Fra i riquadri una linea sola, con il nome di ognuno in alto.
+pane_gaps = false
+pane_outer_borders = false
+pane_outer_top_border = true
+
+# La lista dei progetti, in alto a sinistra.
+# I colori: cambia "progetto-uno" con una parola del nome del tuo progetto, e aggiungi le righe che vuoi.
+[ui.sidebar.spaces]
+rows = [
+  ["state_icon", { token = "workspace", bold = true, rules = [
+    { contains = "progetto-uno", ignore_case = true, fg = "#3E9A4A" },
+    { contains = "progetto-due", ignore_case = true, fg = "#3B82F6" },
+  ] }],
+]
+
+# La lista degli agenti: ogni assistente sotto chi lo coordina.
+[ui.sidebar.agents]
+parent_token = "padre"
+child_rows = [["state_icon", "pane"]]
+# Mostra anche i terminali senza agente.
+terminals = true
+# L'occhio accanto al progetto, che lo nasconde in fondo alla lista.
+hide_workspaces = true
+rows = [
+  ["state_icon", "tab", "agent"],
+  # Gli stessi colori di sopra.
+  [{ token = "workspace", rules = [
+    { contains = "progetto-uno", ignore_case = true, fg = "#3E9A4A" },
+    { contains = "progetto-due", ignore_case = true, fg = "#3B82F6" },
+  ] }],
+]
