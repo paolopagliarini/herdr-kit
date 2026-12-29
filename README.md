@@ -16,6 +16,7 @@ curl -fsSL https://github.com/paolopagliarini/herdr-kit/releases/latest/download
 
 La prima installa Herdr, la seconda ci mette sopra il kit.
 Poi scrivi `herdr` e premi Invio.
+Se il terminale risponde che non trova il comando, incolla la riga che ti ha dato l'installazione, poi chiudi e riapri il terminale.
 
 Se Herdr lo usavi già, la tua versione e la tua configurazione vengono salvate.
 Per tornare indietro:

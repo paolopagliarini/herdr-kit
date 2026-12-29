@@ -34,6 +34,9 @@ uguali "$B/herdr" "$T/vecchio" "torna: Herdr di prima"
 uguali "$C/config.toml" "$T/mia" "torna: configurazione di prima"
 [ ! -e "$B/assistente" ]; ok "torna: tolto assistente"
 
+PATH=/usr/bin:/bin SHELL=/bin/zsh sh "$QUI/install.sh" >"$T/u"; riga="$(grep 'echo .export PATH' "$T/u")"
+sh -c "$riga"; [ "$(PATH=/usr/bin:/bin sh -c '. "$HOME/.zshrc"; command -v herdr')" = "$B/herdr" ]; ok "la riga per il terminale funziona"
+sh "$QUI/install.sh" --torna >/dev/null
 rm "$C"/*; sh "$QUI/install.sh" >/dev/null; sh "$QUI/install.sh" --torna >/dev/null
 [ ! -e "$C/config.toml" ]; ok "torna: senza configurazione di prima non ne resta una"
 echo x >> "$T/rete/config.toml"

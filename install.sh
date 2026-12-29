@@ -92,7 +92,8 @@ fi
 
 hash -r 2>/dev/null || true
 if [ "$(command -v herdr || true)" != "$BIN/herdr" ]; then
-  dici "il terminale non usa ancora quella del kit: aggiungi in fondo a ~/.zshrc (o ~/.bashrc) questa riga e riapri il terminale"
-  printf '\n      export PATH="%s:$PATH"\n\n' "$BIN"
+  case "${SHELL:-}" in */bash) rc="$HOME/.bashrc" ;; *) rc="$HOME/.zshrc" ;; esac
+  dici "manca un passo: il terminale non trova ancora il comando herdr. Incolla questa riga, poi chiudi e riapri il terminale"
+  printf "\n      echo 'export PATH=\"%s:\$PATH\"' >> \"%s\"\n\n" "$BIN" "$rc"
 fi
 riapri
